@@ -1,0 +1,5 @@
+# The skin-center hashes skin.json / hooks.mjs / stylesheets over raw bytes,
+# so the working tree must keep LF endings on every text asset.
+* text=auto eol=lf
+*.webp binary
+*.png binary

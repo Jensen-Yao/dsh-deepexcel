@@ -5,18 +5,19 @@
   "name": "Deepcel 工作簿",
   "nameEn": "Deepcel Workbook",
   "author": "Small-tailqwq",
-  "tagline": "单元格界面 · 合并输入区 · 工作簿功能区",
-  "description": "把 DeepSeek Harness WebUI 重解释为一张可工作的电子表格：窗格、消息、工具和设置成为可交互单元格，大输入区成为合并区域，工作簿标签承载多会话导航。v2 重写：声明式 skin.css/patches.css + hooks.mjs 逃生舱，由 skin-center 加载器统一作用域。",
+  "tagline": "Excel 工作簿界面 · 编辑栏输入 · 功能区切换模型",
+  "description": "把 DeepSeek Harness WebUI 变成一张 Excel 工作表：标题栏、功能区选项卡、白色圆角功能区卡片、编辑栏、列标行号、工作表标签和状态栏，外观对照 Microsoft 365「白色」主题。原生输入框停靠在编辑栏，模型 / 推理档位 / 权限模式常驻功能区，会话成为工作表标签，所有原生控件的菜单、快捷键与状态都原样保留。",
   "tags": [
     "deepcel",
+    "excel",
     "spreadsheet",
     "workbook",
-    "grid",
+    "ribbon",
     "productivity"
   ],
-  "accent": "#217346",
+  "accent": "#107C41",
   "order": 6,
-  "version": "1.0.0",
+  "version": "2.0.0",
   "preview": {
     "light": "preview/light.webp",
     "dark": "preview/dark.webp"

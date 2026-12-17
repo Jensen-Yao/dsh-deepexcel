@@ -5,35 +5,36 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Deepcel 工作簿 · Excel 风格 DSH 皮肤</title>
     <style>
-      :root { --green: #217346; --dark: #185c37; --soft: #e2f0d9; --ink: #202020; --muted: #666; --line: #c9c9c9; }
+      :root { --green: #107c41; --dark: #0b6234; --soft: #e2efda; --ink: #242424; --muted: #616161; --line: #d1d1d1; --strip: #f5f5f5; }
       * { box-sizing: border-box; }
       body {
         margin: 0; background: #fff; color: var(--ink);
-        font: 16px/1.65 Aptos, Calibri, "Segoe UI", "Microsoft YaHei", sans-serif;
+        font: 16px/1.65 "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif;
       }
-      .hero {
-        background: linear-gradient(135deg, var(--green), var(--dark));
-        color: #fff; padding: 48px 24px; text-align: center;
-      }
+      .hero { background: var(--strip); border-bottom: 1px solid var(--line); color: var(--ink); padding: 48px 24px; text-align: center; }
       .hero h1 { margin: 0 0 10px; font-size: 34px; letter-spacing: .02em; }
-      .hero p { margin: 0 auto; max-width: 680px; opacity: .92; }
+      .hero p { margin: 0 auto; max-width: 720px; color: var(--muted); }
       .hero .badge {
         display: inline-block; margin-top: 18px; padding: 6px 14px;
-        background: rgba(255,255,255,.16); border-radius: 999px; font-size: 13px;
+        background: var(--soft); color: var(--dark); border-radius: 999px; font-size: 13px;
       }
       .wrap { max-width: 1060px; margin: 0 auto; padding: 36px 24px; }
       h2 { color: var(--dark); border-left: 4px solid var(--green); padding-left: 12px; margin-top: 40px; }
       .shots { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 18px; }
-      .shots figure { margin: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+      .shots figure { margin: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
       .shots img { display: block; width: 100%; height: auto; }
-      .shots figcaption { padding: 8px 12px; font-size: 13px; color: var(--muted); background: #fafafa; }
+      .shots figcaption { padding: 8px 12px; font-size: 13px; color: var(--muted); background: var(--strip); }
+      table { width: 100%; border-collapse: collapse; margin-top: 18px; font-size: 14px; }
+      th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+      th { background: var(--strip); font-weight: 600; }
+      td:first-child { white-space: nowrap; font-weight: 600; }
       .feat { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-top: 18px; }
-      .card { border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; background: #fcfcfc; }
+      .card { border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px; background: #fff; }
       .card h3 { margin: 0 0 6px; font-size: 17px; color: var(--dark); }
       .card p { margin: 0; font-size: 14px; color: #444; }
       code { background: var(--soft); padding: 2px 6px; border-radius: 4px; font-size: .9em; }
-      .install { background: #f7f7f7; border: 1px solid var(--line); border-radius: 10px; padding: 18px; font-size: 14px; }
-      .install pre { background: #111; color: #e6e6e6; padding: 14px; border-radius: 8px; overflow-x: auto; }
+      .install { background: var(--strip); border: 1px solid var(--line); border-radius: 8px; padding: 18px; font-size: 14px; }
+      .install pre { background: #1e1e1e; color: #e6e6e6; padding: 14px; border-radius: 6px; overflow-x: auto; }
       footer { text-align: center; padding: 28px; color: var(--muted); font-size: 13px; border-top: 1px solid var(--line); }
       @media (max-width: 720px) { .shots { grid-template-columns: 1fr; } }
     </style>
@@ -41,39 +42,48 @@
   <body>
     <header class="hero">
       <h1>Deepcel 工作簿</h1>
-      <p>把 DeepSeek Harness WebUI 重解释为一张可工作的电子表格：消息、工具与设置成为可交互单元格，大输入区成为合并区域，工作簿标签承载多会话导航。</p>
-      <span class="badge">dsh skin-center v2 · BSD-3-Clause</span>
+      <p>把 DeepSeek Harness WebUI 变成一张 Excel 工作表：标题栏、功能区、编辑栏、列标行号、工作表标签和状态栏。原生输入框就在编辑栏里，模型与权限开关常驻功能区。</p>
+      <span class="badge">dsh skin-center v2 · 2.0 · BSD-3-Clause</span>
     </header>
 
     <main class="wrap">
       <h2>界面预览</h2>
       <div class="shots">
-        <figure><img src="../preview/light.webp" alt="浅色预览" /><figcaption>浅色 · 工作簿 chrome + 单元格化消息</figcaption></figure>
+        <figure><img src="../preview/light.webp" alt="浅色预览" /><figcaption>浅色 · 对话页</figcaption></figure>
         <figure><img src="../preview/dark.webp" alt="深色预览" /><figcaption>深色主题</figcaption></figure>
       </div>
 
+      <h2>界面对照</h2>
+      <table>
+        <tr><th>Excel 里</th><th>Deepcel 工作簿</th></tr>
+        <tr><td>标题栏</td><td>会话名、会话搜索框，右侧是原生的会话面板 / 更多 / 右侧窗格按钮</td></tr>
+        <tr><td>选项卡</td><td>文件 · 开始 · 视图 · 加载项，每个按钮都有实际功能</td></tr>
+        <tr><td>功能区</td><td>「开始」里是粘贴、缩放、版心、新建会话、查找；右侧常驻「模式」「模型」两组</td></tr>
+        <tr><td>编辑栏</td><td><strong>原生输入框</strong>，右端是附件、语音、发送；名称框显示选中区域</td></tr>
+        <tr><td>列标 / 行号</td><td>A、B、C 与 1、2、3，行号随对话滚动</td></tr>
+        <tr><td>工作表标签</td><td>当前工作区下的会话，点击切换，右键打开会话菜单</td></tr>
+        <tr><td>状态栏</td><td>就绪状态、速度与用量统计、对话视图切换、缩放滑块</td></tr>
+      </table>
+
       <h2>功能特性</h2>
       <div class="feat">
-        <div class="card"><h3>工作簿功能区</h3><p>文件 / 会话 / 管理标签 + 工具单元格，公式栏承载输入，名称框显示选中区域</p></div>
-        <div class="card"><h3>单元格化消息</h3><p>对话正文按语义块映射为合并单元格；用户消息使用审阅批注样式</p></div>
-        <div class="card"><h3>工作表网格</h3><p>A/B/C 列 + 1/2/3 行，真实单元格矩阵与选区，滚动与行号同步</p></div>
-        <div class="card"><h3>工作簿标签</h3><p>底部 sheet 标签承载多会话切换，可新建 / 关闭工作簿</p></div>
-        <div class="card"><h3>面板控制</h3><p>状态栏「面板」「详情」按钮开合底部面板与右栏；侧栏工具、设置等原生入口全部保留可点</p></div>
-        <div class="card"><h3>原生行为复用</h3><p>权限 / 模型 / 思考 / Agent 预设 / 工作区复用原生入口，菜单伪装成筛选下拉</p></div>
+        <div class="card"><h3>输入框就在编辑栏</h3><p>名称框和 fx 右边就是打字的地方；<code>/</code> 指令、<code>@</code> 引用、附件、语音输入都在手边。</p></div>
+        <div class="card"><h3>模型切换常驻可见</h3><p>功能区右侧的「模型」组：模型、推理档位、团队模式；旁边是访问权限。折叠功能区时它们回到编辑栏里。</p></div>
+        <div class="card"><h3>原生控件原样保留</h3><p>所有按钮都是应用自己的节点，只是换了位置，菜单、快捷键和禁用状态不变。</p></div>
+        <div class="card"><h3>工作表就是会话</h3><p>底部标签对应工作区里的会话；点击空白选中单元格，点击消息选中它覆盖的区域。</p></div>
+        <div class="card"><h3>完整暗色主题</h3><p>跟随 DSH 的深浅色设置，功能区、网格、行列标与状态栏一起切换。</p></div>
+        <div class="card"><h3>可干净卸载</h3><p>切换到别的皮肤时所有改动全部还原。</p></div>
       </div>
 
       <h2>安装</h2>
       <div class="install">
-        <p>在 dsh <strong>皮肤中心</strong>选择「Deepcel 工作簿」→ 应用 → 刷新。或手动放置到皮肤目录：</p>
-        <pre><code>mkdir -p ~/.dsh/skins/deepcel
-cp skin.json skin.css patches.css hooks.mjs dsh-market.provenance.json {preview}/*.webp ~/.dsh/skins/deepcel/
-
-curl -X POST http://127.0.0.1:3080/api/skin-center/v2/active \
-  -H 'content-type: application/json' -d '{"active":"deepcel"}'</code></pre>
-        <p style="margin-top:10px">提示：<code>dsh-market.provenance.json</code> 必须一并复制——皮肤中心据此信任 hooks（否则工作簿 chrome 不渲染）。</p>
+        <p>在仓库目录里运行安装脚本（会把文件复制到 <code>~/.dsh/skins/deepcel</code> 并生成 provenance）：</p>
+        <pre><code>python tools/install.py</code></pre>
+        <p style="margin-top:10px">然后在 DSH 里打开 <strong>设置 → Web 扩展 → 皮肤</strong>，选择「Deepcel 工作簿」。</p>
+        <p style="margin-top:10px">提示：<code>dsh-market.provenance.json</code> 由安装脚本生成，皮肤中心据此信任 hooks；请总是通过脚本安装，手写复制容易因为换行符导致哈希不符。</p>
       </div>
     </main>
 
-    <footer>Deepcel · 原皮肤 Small-tailqwq/dsh-deepcel · v2 重写 Jensen-Yao · BSD-3-Clause</footer>
+    <footer>Deepcel · 原皮肤 Small-tailqwq/dsh-deepcel · 2.0 重写 Jensen-Yao · BSD-3-Clause</footer>
   </body>
 </html>

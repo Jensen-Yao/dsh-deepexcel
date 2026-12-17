@@ -1,1607 +1,1051 @@
 /**
- * Deepcel Workbook — v2 skin hooks (x-org.linxin666.skin-center/v1alpha1).
+ * Deepcel Workbook — skin hooks for the dsh skin-center.
+ * Contract: x-org.linxin666.skin-center/v1alpha1 (SkinHooks).
  *
- * Port of the v1 plugin effects (src/client/index.ts) to the skin-center hooks
- * contract. Loading this module executes nothing; apply() owns every DOM write
- * and registers its retraction through ctx.onCleanup (idempotent, may run
- * 0/1/N times).
+ * The skin turns the dsh web console into an Excel-style workbook. The chrome
+ * (title bar, ribbon tabs, ribbon, formula bar, column letters, row numbers,
+ * sheet tabs and status bar) is built here. The native controls that matter
+ * most — the composer, the model trigger, the permission switch, the send
+ * button — are not imitated but *docked*: they stay exactly where React
+ * rendered them and are only moved with position:fixed, so every native
+ * behaviour (popovers, shortcuts, disabled states) keeps working.
  *
- * v1 service → DOM adaptations (no cordis services in the hooks contract):
- *  - locale: read `document.documentElement.lang`, observe attribute changes.
- *  - layout.toggleSidebar(): click the native sidebar toggle button.
- *  - sessions: track the selected native session row element; workbook tabs
- *    store the row and click it to switch (title fallback, new-session last).
- *
- * Class names are plain (the skin-center loader force-scopes skin.css and
- * patches.css under html[data-dsh-skin="deepcel"]); no CSS modules here.
+ * Lookups rely on data-* attributes the app owns, or on class-name fragments
+ * that carry meaning (``[class*="standardControls"]``). Hashed prefixes are
+ * never hardcoded.
  */
+
+const SVG_NS = 'http://www.w3.org/2000/svg'
+
+/* Worksheet metrics in px; column width and row height also drive the grid. */
+const COL_W = 64
+const ROW_H = 20
+const ROW_HEAD_W = 36
+const COL_HEAD_H = 20
+
+/* Chrome sits below docked native controls so popovers anchored inside the
+   composer keep their own stacking order. */
+const CHROME_Z = '6'
+const DOCK_Z = '7'
+
+const TABS = ['file', 'home', 'view', 'addins']
+const PREFS_KEY = 'deepcel.workbook.prefs'
+const LAYOUT_COLS = { narrow: 9, standard: 11, wide: 13 }
+const ZOOM_MIN = 0.8
+const ZOOM_MAX = 1.5
+const ZOOM_STEP = 0.1
+
+const DEFAULT_PREFS = {
+  tab: 'home',
+  width: 'standard',
+  zoom: 1,
+  gridlines: true,
+  headings: true,
+  formulaBar: true,
+  ribbonCollapsed: false,
+}
+
+const ICONS = {
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.3 15.3 20 20"/>',
+  paste: '<path d="M9 5H7a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><path d="M9 4h6v3.5H9z"/><path d="M8.5 11.5h7M8.5 15h7"/>',
+  grid: '<path d="M4 5h16v14H4z"/><path d="M4 10h16M4 15h16M9.3 5v14M14.6 5v14"/>',
+  headings: '<path d="M4 5h16v14H4z"/><path d="M10 5v14M4 11h16"/>',
+  formula: '<path d="M5 8h14M5 12h9M5 16h14"/>',
+  panelLeft: '<rect x="3.5" y="5" width="17" height="14" rx="1"/><path d="M10 5v14"/>',
+  chevronUp: '<path d="m6 15 6-6 6 6"/>',
+  chevronDown: '<path d="m6 9 6 6 6-6"/>',
+  first: '<path d="m11.5 7-5 5 5 5M18 7l-5 5 5 5"/>',
+  prev: '<path d="m14.5 7-5 5 5 5"/>',
+  next: '<path d="m9.5 7 5 5-5 5"/>',
+  last: '<path d="m12.5 7 5 5-5 5M6 7l5 5-5 5"/>',
+  zoomIn: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.3 15.3 20 20M7.5 10.5h6M10.5 7.5v6"/>',
+  zoomOut: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.3 15.3 20 20M7.5 10.5h6"/>',
+  check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+}
+
+const TEXT = {
+  zh: {
+    workbook: '新工作簿',
+    app: 'Deepcel',
+    search: '搜索会话',
+    tabs: { file: '文件', home: '开始', view: '视图', addins: '加载项' },
+    groups: {
+      file: '工作簿', clipboard: '剪贴板', fontSize: '字号', layout: '对齐方式', cells: '单元格', editing: '编辑',
+      show: '显示', window: '窗口', addins: '加载项', book: '工作簿', mode: '模式', model: '模型',
+    },
+    newSession: '新建',
+    newSessionHint: '新建会话（Ctrl+Alt+N）',
+    find: '查找',
+    findHint: '搜索会话',
+    sidebar: '侧栏',
+    sidebarHint: '显示或隐藏侧边栏',
+    paste: '粘贴',
+    pasteHint: '把剪贴板里的文字粘贴到编辑栏',
+    narrow: '窄',
+    standard: '标准',
+    wide: '宽',
+    gridlines: '网格线',
+    headings: '行号列标',
+    formulaBar: '编辑栏',
+    collapse: '折叠功能区',
+    expand: '展开功能区',
+    zoomIn: '放大',
+    zoomOut: '缩小',
+    zoomReset: '恢复 100%',
+    shrink: '缩小字号',
+    grow: '放大字号',
+    ready: '就绪',
+    busy: '正在生成…',
+    nameBox: '名称框',
+    noEditor: '当前视图没有编辑栏',
+    first: '第一张工作表',
+    prev: '上一张工作表',
+    next: '下一张工作表',
+    last: '最后一张工作表',
+    add: '新建工作表',
+    sheets: '工作表标签',
+    zoomLabel: '显示比例',
+  },
+  en: {
+    workbook: 'New workbook',
+    app: 'Deepcel',
+    search: 'Search sessions',
+    tabs: { file: 'File', home: 'Home', view: 'View', addins: 'Add-ins' },
+    groups: {
+      file: 'Workbook', clipboard: 'Clipboard', fontSize: 'Font Size', layout: 'Alignment', cells: 'Cells', editing: 'Editing',
+      show: 'Show', window: 'Window', addins: 'Add-ins', book: 'Workbook', mode: 'Mode', model: 'Model',
+    },
+    newSession: 'New',
+    newSessionHint: 'New session (Ctrl+Alt+N)',
+    find: 'Find',
+    findHint: 'Search sessions',
+    sidebar: 'Sidebar',
+    sidebarHint: 'Show or hide the sidebar',
+    paste: 'Paste',
+    pasteHint: 'Paste clipboard text into the formula bar',
+    narrow: 'Narrow',
+    standard: 'Standard',
+    wide: 'Wide',
+    gridlines: 'Gridlines',
+    headings: 'Headings',
+    formulaBar: 'Formula bar',
+    collapse: 'Collapse the ribbon',
+    expand: 'Expand the ribbon',
+    zoomIn: 'Zoom in',
+    zoomOut: 'Zoom out',
+    zoomReset: 'Reset to 100%',
+    shrink: 'Smaller text',
+    grow: 'Larger text',
+    ready: 'Ready',
+    busy: 'Working…',
+    nameBox: 'Name box',
+    noEditor: 'No formula bar in this view',
+    first: 'First sheet',
+    prev: 'Previous sheet',
+    next: 'Next sheet',
+    last: 'Last sheet',
+    add: 'New sheet',
+    sheets: 'Sheet tabs',
+    zoomLabel: 'Zoom',
+  },
+}
+
+function readLang() {
+  const lang = (document.documentElement.lang || navigator.language || 'zh').toLowerCase()
+  return lang.startsWith('en') ? 'en' : 'zh'
+}
+
+function h(tag, attrs, ...children) {
+  const node = document.createElement(tag)
+  for (const [key, value] of Object.entries(attrs ?? {})) {
+    if (value == null || value === false) continue
+    if (key === 'class') node.className = value
+    else if (key === 'text') node.textContent = value
+    else if (key === 'html') node.innerHTML = value
+    else if (key.startsWith('on')) node.addEventListener(key.slice(2).toLowerCase(), value)
+    else node.setAttribute(key, value === true ? '' : String(value))
+  }
+  for (const child of children.flat(Infinity)) {
+    if (child == null || child === false) continue
+    node.append(child instanceof Node ? child : document.createTextNode(String(child)))
+  }
+  return node
+}
+
+function icon(name, size = 16) {
+  const svg = document.createElementNS(SVG_NS, 'svg')
+  for (const [key, value] of Object.entries({
+    viewBox: '0 0 24 24', width: size, height: size, fill: 'none', stroke: 'currentColor',
+    'stroke-width': '1.6', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true',
+  })) svg.setAttribute(key, String(value))
+  svg.innerHTML = ICONS[name] ?? ''
+  return svg
+}
+
+/* 0 -> A, 25 -> Z, 26 -> AA */
+function columnLabel(index) {
+  let label = ''
+  for (let n = index + 1; n > 0; n = Math.floor((n - 1) / 26)) label = String.fromCharCode(65 + ((n - 1) % 26)) + label
+  return label
+}
+
+function loadPrefs() {
+  try {
+    return { ...DEFAULT_PREFS, ...JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') }
+  } catch {
+    return { ...DEFAULT_PREFS }
+  }
+}
+
+function savePrefs(prefs) {
+  try {
+    localStorage.setItem(PREFS_KEY, JSON.stringify(prefs))
+  } catch {
+    /* storage unavailable: keep the defaults for this session */
+  }
+}
+
+function clamp(value, min, max) {
+  return Math.min(max, Math.max(min, value))
+}
+
+function makesStackingContext(node) {
+  const style = getComputedStyle(node)
+  const parentDisplay = node.parentElement ? getComputedStyle(node.parentElement).display : ''
+  if (style.position === 'sticky' || (style.position !== 'static' && style.zIndex !== 'auto')) return true
+  if (/flex|grid/.test(parentDisplay) && style.zIndex !== 'auto') return true
+  return Number(style.opacity) < 1
+    || style.transform !== 'none'
+    || style.filter !== 'none'
+    || style.perspective !== 'none'
+    || style.backdropFilter !== 'none'
+    || style.isolation === 'isolate'
+    || style.mixBlendMode !== 'normal'
+    || style.clipPath !== 'none'
+    || /(layout|paint|strict|content)/.test(style.contain)
+    || /(transform|opacity|filter|perspective)/.test(style.willChange)
+}
+
 export default function defineSkinHooks() {
   return {
     apply(ctx) {
-      const body = document.body
-
-      // ------------------------------------------------------------------
-      // constants & tiny helpers
-      // ------------------------------------------------------------------
-      const SKIN_TITLE = 'Workbook Grid · DeepSeek Harness'
-
-      const RIBBON_TABS = [
-        { id: 'file', label: 'File' },
-        { id: 'home', label: 'Home' },
-        { id: 'manage', label: 'Manage' },
-        { id: 'data', label: 'Data' },
-        { id: 'review', label: 'Review' },
-        { id: 'view', label: 'View' },
-      ]
-      const TOOL_CELLS = ['Filter', 'Sort', 'Merge', 'Format']
-      const CELL_WIDTH = 60
-      const ROW_HEIGHT = 24
-      const ROW_GUTTER = 40
-      const RIBBON_HEIGHT = 136
-      const FORMULA_HEIGHT = 28
-      const FORMULA_LINE_HEIGHT = 18
-      const FORMULA_MAX_LINES = 6
-      const STATUS_HEIGHT = 28
-      const COMPOSER_WIDTH = 540
-      const CHAT_WIDTH = 720
-      const CONTENT_CELL_SELECTOR = [
-        'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'li', 'blockquote', 'pre', 'hr', 'table',
-        '.md-code-block', '.katex-display', '[class*="tableScroll"]', 'img',
-        '[data-terminal]', '[data-variant="think"]', '[class*="actions"]', '[class*="stopped"]',
-      ].join(', ')
-
-      // All native entrypoints stay visible and clickable — the skin adds its
-      // own workbook chrome but never hides the host's own controls (sidebar
-      // tools, new session/workspace, settings, panel toggles). The workbook
-      // ribbon buttons are extra shortcuts, not replacements.
-      const NATIVE_ENTRY_SPECS = []
-
-      // plain class names matching skin.css / patches.css
-      const cls = (name) => name
-
-      function currentRibbonHeight() {
-        const value = Number.parseFloat(getComputedStyle(document.body).getPropertyValue('--deepcel-ribbon-height'))
-        return Number.isFinite(value) && value > 0 ? value : RIBBON_HEIGHT
-      }
-
-      // ------------------------------------------------------------------
-      // locale adapter (DOM lang attribute)
-      // ------------------------------------------------------------------
-      function readLocale() {
-        const lang = (document.documentElement.getAttribute('lang') || 'zh').toLowerCase()
-        return lang.startsWith('zh') ? 'zh' : 'en'
-      }
-
-      function labelsFor() {
-        if (readLocale() === 'en') {
-          return {
-            file: 'File', conversation: 'Conversation', chat: 'Chat', sidebarShow: 'Show sidebar', sidebarHide: 'Hide sidebar',
-            manage: 'Manage',
-            newSession: 'New session', newWorkspace: 'New workspace', settings: 'Settings',
-            newWorkbook: 'New workbook', addWorkbook: '+ Workbook', closeWorkbook: 'Close workbook',
-            workspace: 'Workspace', preset: 'Agent preset',
-            permission: 'Permission', model: 'Model', thinking: 'Thinking', confirm: 'Confirm', cancel: 'Cancel',
-          }
-        }
-        return {
-          file: '文件', conversation: '会话', chat: '对话', sidebarShow: '打开侧边栏', sidebarHide: '收起侧边栏',
-          manage: '管理',
-          newSession: '新会话', newWorkspace: '新工作区', settings: '设置',
-          newWorkbook: '新建工作簿', addWorkbook: '+ 工作簿', closeWorkbook: '关闭工作簿',
-          workspace: '工作区', preset: 'Agent 预设',
-          permission: '权限', model: '模型', thinking: '思考', confirm: '确认', cancel: '取消',
-        }
-      }
-
-      function localeStatus() {
-        if (readLocale() === 'en') return 'English (US)'
-        return document.documentElement.getAttribute('lang') || 'zh-CN'
-      }
-
-      // ------------------------------------------------------------------
-      // native entrypoint helpers
-      // ------------------------------------------------------------------
-      function clickNativeButton(labels = [], ariaLabels = []) {
-        const buttons = [...document.querySelectorAll('button:not([data-skin-control])')]
-        const target = buttons.find((button) => {
-          if (button.disabled) return false
-          const text = button.textContent?.trim() ?? ''
-          const aria = button.getAttribute('aria-label') ?? ''
-          return labels.includes(text) || ariaLabels.includes(aria)
-        })
-        target?.click()
-      }
-
-      function nativeSidebarToggle() {
-        return [...document.querySelectorAll('button:not([data-skin-control])')]
-          .find((button) => {
-            const aria = button.getAttribute('aria-label') ?? ''
-            return ['打开侧边栏', '收起侧边栏', 'Open sidebar', 'Collapse sidebar'].includes(aria)
-          })
-      }
-
-      function toggleSidebar() {
-        const toggle = nativeSidebarToggle()
-        if (toggle !== undefined) toggle.click()
-      }
-
-      /** Click the native bottom-panel toggle (expand/collapse) by aria-label. */
-      function toggleBottomPanel() {
-        const btn = [...document.querySelectorAll('button:not([data-skin-control])')]
-          .find((b) => ['展开底部面板', '收起底部面板', '折叠底部面板', 'Expand bottom panel', 'Collapse bottom panel'].includes(b.getAttribute('aria-label') ?? ''))
-        btn?.click()
-      }
-
-      /** Toggle the native details (right column) panel.
-       *  The shell drives it through the frame's grid track and the
-       *  data-details-collapsed attribute; when the native "close details"
-       *  button exists the panel is open and we click it to close, otherwise
-       *  we expand the track directly. */
-      function toggleDetailsPanel() {
-        const detailsCol = document.querySelector("[class*='detailsCol']")
-        const frame = detailsCol?.parentElement
-        const open = frame !== null && frame !== undefined && !frame.hasAttribute('data-details-collapsed')
-        if (open) {
-          const btn = [...document.querySelectorAll('button:not([data-skin-control])')]
-            .find((b) => ['关闭详情', 'Close details'].includes(b.getAttribute('aria-label') ?? ''))
-          if (btn !== undefined) { btn.click(); return }
-          if (frame !== undefined) {
-            frame.setAttribute('data-details-collapsed', '')
-            const cols = (frame.style.gridTemplateColumns || '').trim().split(/\s+/)
-            if (cols.length === 3) frame.style.gridTemplateColumns = `${cols[0]} ${cols[1]} 0px`
-          }
-          return
-        }
-        if (frame === null || frame === undefined) return
-        frame.removeAttribute('data-details-collapsed')
-        const cols = (frame.style.gridTemplateColumns || '').trim().split(/\s+/)
-        if (cols.length === 3) frame.style.gridTemplateColumns = `${cols[0]} ${cols[1]} 360px`
-      }
-
-      function nativeSettingsTrigger() {
-        return [...document.querySelectorAll('button:not([data-skin-control])')]
-          .find((button) => {
-            const text = button.textContent?.trim() ?? ''
-            const aria = button.getAttribute('aria-label') ?? ''
-            return button.getAttribute('aria-haspopup') === 'dialog'
-              && (text === '设置' || text === 'Settings' || aria === '设置' || aria === 'Settings')
-          })
-      }
-
-      function toggleNativeSettings() {
-        const trigger = nativeSettingsTrigger()
-        if (trigger?.getAttribute('aria-expanded') !== 'true') {
-          if (trigger !== undefined) trigger.click()
-          else clickNativeButton(['设置', 'Settings'], ['设置', 'Settings'])
-          return
-        }
-        const dialog = document.querySelector("[role='dialog']")
-        const close = [...dialog?.querySelectorAll('button') ?? []]
-          .find((button) => ['关闭', 'Close'].includes(button.textContent?.trim() ?? ''))
-        close?.click()
-      }
-
-      function activeComposer() {
-        const composers = [...document.querySelectorAll('[data-composer-card]')]
-        return composers.findLast((composer) => composer.isConnected) ?? null
-      }
-
-      function nativeHeroChoiceTriggers() {
-        const row = document.querySelector("#root [data-phase='hero'] [class*='heroWorkspaceRow']") ?? undefined
-        const buttons = [...row?.querySelectorAll("button[aria-haspopup='menu']:not([data-skin-control])") ?? []]
-        const workspace = buttons.find((button) => button.parentElement === row)
-          ?? buttons.find((button) => button.hasAttribute('aria-label'))
-          ?? buttons[0]
-        const preset = buttons.find((button) => button !== workspace)
-        return { row, workspace, preset }
-      }
-
-      function nativeHeroChoiceTrigger(kind) {
-        return nativeHeroChoiceTriggers()[kind]
-      }
-
-      function nativePermissionTrigger() {
-        return activeComposer()?.querySelector("[class*='modes'] button:not([data-skin-control])") ?? undefined
-      }
-
-      function nativeModelTrigger() {
-        return activeComposer()?.querySelector("[class*='trailing'] button[aria-haspopup='menu']:not([data-skin-control])") ?? undefined
-      }
-
-      function modelLabels() {
-        const trigger = nativeModelTrigger()
-        const labels = [...trigger?.querySelectorAll('span') ?? []]
-          .map((label) => label.textContent?.trim() ?? '')
-          .filter(Boolean)
-        return { model: labels[0] ?? trigger?.title ?? '', thinking: labels[1] ?? '' }
-      }
-
-      function afterPaint() {
-        return new Promise((resolve) => { requestAnimationFrame(() => { requestAnimationFrame(() => { resolve() }) }) })
-      }
-
-      function menuChoiceLabel(button) {
-        const named = button.querySelector("[class*='modelName']")
-          ?? button.querySelector("[class*='itemName']")
-          ?? button.querySelector("[class*='optionCopy'] > span:first-child")
-        return named?.textContent?.trim() || button.textContent?.trim() || ''
-      }
-
-      function controlledHeroChoiceMenu(trigger) {
-        const id = trigger.getAttribute('aria-controls')
-        if (id !== null) return document.getElementById(id)
-        return [...document.querySelectorAll("[role='menu']")]
-          .findLast((menu) => menu.querySelector("[role='menuitem'], [role='menuitemradio']") !== null) ?? null
-      }
-
-      async function heroChoices(kind) {
-        const trigger = nativeHeroChoiceTrigger(kind)
-        if (trigger === undefined || trigger.disabled) return []
-        body.dataset.deepcelModelProbing = ''
-        trigger.click()
-        await afterPaint()
-        const menu = controlledHeroChoiceMenu(trigger)
-        const excluded = new Set(['Add workspace', '添加工作区'])
-        const choices = [...menu?.querySelectorAll("[role='menuitem'], [role='menuitemradio']") ?? []]
-          .filter((button) => !button.disabled)
-          .map(menuChoiceLabel)
-          .filter((label) => label !== '' && !excluded.has(label))
-        trigger.click()
-        await afterPaint()
-        delete body.dataset.deepcelModelProbing
-        return [...new Set(choices)]
-      }
-
-      async function applyHeroChoice(kind, label) {
-        const trigger = nativeHeroChoiceTrigger(kind)
-        if (trigger === undefined || trigger.disabled) return
-        body.dataset.deepcelModelProbing = ''
-        trigger.click()
-        await afterPaint()
-        const menu = controlledHeroChoiceMenu(trigger)
-        const choice = [...menu?.querySelectorAll("[role='menuitem'], [role='menuitemradio']") ?? []]
-          .find((button) => menuChoiceLabel(button) === label)
-        choice?.click()
-        if (choice === undefined) trigger.click()
-        await afterPaint()
-        delete body.dataset.deepcelModelProbing
-      }
-
-      function controlledModelMenu(trigger) {
-        const id = trigger.getAttribute('aria-controls')
-        if (id !== null) return document.getElementById(id)
-        return [...document.querySelectorAll("[role='menu']")]
-          .find((menu) => menu.querySelector("button[role='menuitem']") !== null) ?? null
-      }
-
-      function controlledPermissionMenu(trigger) {
-        const id = trigger.getAttribute('aria-controls')
-        if (id !== null) return document.getElementById(id)
-        return [...document.querySelectorAll("[role='menu']")]
-          .find((menu) => menu.querySelector("[role='menuitem'], [role='menuitemradio']") !== null) ?? null
-      }
-
-      async function permissionChoices() {
-        const trigger = nativePermissionTrigger()
-        if (trigger === undefined || trigger.disabled) return []
-        body.dataset.deepcelModelProbing = ''
-        trigger.click()
-        await afterPaint()
-        const menu = controlledPermissionMenu(trigger)
-        const choices = [...menu?.querySelectorAll("[role='menuitem'], [role='menuitemradio']") ?? []]
-          .map(menuChoiceLabel)
-          .filter(Boolean)
-        trigger.click()
-        await afterPaint()
-        delete body.dataset.deepcelModelProbing
-        return choices
-      }
-
-      async function applyPermissionChoice(label) {
-        const trigger = nativePermissionTrigger()
-        if (trigger === undefined || trigger.disabled) return
-        body.dataset.deepcelModelProbing = ''
-        trigger.click()
-        await afterPaint()
-        const menu = controlledPermissionMenu(trigger)
-        const choice = [...menu?.querySelectorAll("[role='menuitem'], [role='menuitemradio']") ?? []]
-          .find((button) => menuChoiceLabel(button) === label)
-        choice?.click()
-        await afterPaint()
-        delete body.dataset.deepcelModelProbing
-      }
-
-      async function modelChoices(kind) {
-        const trigger = nativeModelTrigger()
-        if (trigger === undefined || trigger.disabled) return []
-        body.dataset.deepcelModelProbing = ''
-        trigger.click()
-        await afterPaint()
-        const rootMenu = controlledModelMenu(trigger)
-        const rows = [...rootMenu?.querySelectorAll("button[role='menuitem']") ?? []]
-        rows[kind === 'model' ? 0 : 1]?.click()
-        await afterPaint()
-        const choices = [...rootMenu?.querySelectorAll("button[role='menuitemradio']") ?? []]
-          .map(menuChoiceLabel)
-          .filter(Boolean)
-        trigger.click()
-        await afterPaint()
-        delete body.dataset.deepcelModelProbing
-        return choices
-      }
-
-      async function applyModelChoice(kind, label) {
-        const trigger = nativeModelTrigger()
-        if (trigger === undefined || trigger.disabled) return
-        body.dataset.deepcelModelProbing = ''
-        trigger.click()
-        await afterPaint()
-        const rootMenu = controlledModelMenu(trigger)
-        const rows = [...rootMenu?.querySelectorAll("button[role='menuitem']") ?? []]
-        rows[kind === 'model' ? 0 : 1]?.click()
-        await afterPaint()
-        const choice = [...rootMenu?.querySelectorAll("button[role='menuitemradio']") ?? []]
-          .find((button) => menuChoiceLabel(button) === label)
-        choice?.click()
-        await afterPaint()
-        delete body.dataset.deepcelModelProbing
-      }
-
-      function concealNativeEntrypoints() {
-        const buttons = [...document.querySelectorAll('button:not([data-skin-control])')]
-        for (const button of buttons) {
-          const text = button.textContent?.trim() ?? ''
-          const aria = button.getAttribute('aria-label') ?? ''
-          const matches = NATIVE_ENTRY_SPECS.some((spec) => spec.labels.includes(text) || spec.ariaLabels.includes(aria))
-          if (matches) button.dataset.deepcelNativeProxy = ''
-        }
-        for (const composer of document.querySelectorAll('[data-composer-card]')) {
-          composer.dataset.deepcelMergedInput = ''
-          const inputRoot = composer.parentElement
-          const footer = inputRoot?.lastElementChild
-          if (footer instanceof HTMLElement && footer !== composer && footer.textContent?.trim() !== '') {
-            footer.dataset.deepcelStatsSource = ''
-          }
-        }
-        const heroRow = nativeHeroChoiceTriggers().row
-        for (const source of document.querySelectorAll('[data-deepcel-hero-choice-source]')) {
-          if (source !== heroRow) delete source.dataset.deepcelHeroChoiceSource
-        }
-        if (heroRow !== undefined) heroRow.dataset.deepcelHeroChoiceSource = ''
-      }
-
-      // ------------------------------------------------------------------
-      // worksheet coordinates
-      // ------------------------------------------------------------------
-      function columnLabel(index) {
-        let value = index + 1
-        let label = ''
-        while (value > 0) {
-          value -= 1
-          label = String.fromCharCode(65 + value % 26) + label
-          value = Math.floor(value / 26)
-        }
-        return label
-      }
-
-      function makeCell(className, text) {
-        const cell = document.createElement('span')
-        cell.className = cls(className)
-        cell.textContent = text
-        return cell
-      }
-
-      function makeControl(className, action) {
-        const control = document.createElement('button')
-        control.type = 'button'
-        control.className = cls(className)
-        control.dataset.skinControl = action
-        return control
-      }
-
-      function fillColumnCoordinates(columns) {
-        const count = Math.ceil((window.innerWidth - ROW_GUTTER) / CELL_WIDTH) + 1
-        const cells = [makeCell('cornerCell', '')]
-        for (let index = 0; index < count; index += 1) {
-          cells.push(makeCell('columnCell', columnLabel(index)))
-        }
-        columns.replaceChildren(...cells)
-      }
-
-      function fillRowCoordinates(rows, offset = 0) {
-        const count = Math.ceil((window.innerHeight - currentRibbonHeight() - STATUS_HEIGHT) / ROW_HEIGHT) + 1
-        const cells = []
-        for (let index = 0; index <= count + 1; index += 1) {
-          cells.push(makeCell('rowCell', String(offset + index)))
-        }
-        rows.replaceChildren(...cells)
-      }
-
-      function rangeName(range) {
-        const start = `${columnLabel(range.columnStart)}${range.rowStart}`
-        const end = `${columnLabel(range.columnEnd)}${range.rowEnd}`
-        return start === end ? start : `${start}:${end}`
-      }
-
-      function hasOneVisualTextLine(element) {
-        const range = document.createRange()
-        range.selectNodeContents(element)
-        if (typeof range.getClientRects !== 'function') return undefined
-        const rects = [...range.getClientRects()].filter((rect) => rect.width > 0 && rect.height > 0)
-        if (rects.length === 0) return undefined
-        const lineTops = []
-        for (const rect of rects) {
-          if (!lineTops.some((top) => Math.abs(top - rect.top) < 1)) lineTops.push(rect.top)
-        }
-        return lineTops.length === 1
-      }
-
-      // ------------------------------------------------------------------
-      // worksheet surface
-      // ------------------------------------------------------------------
-      function createWorksheetSurface(nameCell) {
-        const grid = document.createElement('div')
-        grid.className = cls('worksheetGrid')
-        grid.dataset.skinGrid = ''
-        grid.setAttribute('aria-hidden', 'true')
-
-        const selection = document.createElement('div')
-        selection.className = cls('worksheetSelection')
-        selection.dataset.skinSelection = ''
-        selection.setAttribute('aria-hidden', 'true')
-
-        let rowOffset = 0
-        let scrollport = null
-        let baselineScrollTop = 0
-        let baselineFrame
-        let reconcileFrame
-        const messageElements = new Set()
-        const dirtyMessages = new Set()
-        const flowContainers = new Set()
-        let composerSeat = null
-        let selectedRangeElement = null
-        let selectedRange = null
-
-        const syncSelectionVisibility = () => {
-          if (selectedRange === null) return
-          const residual = Number.parseFloat(document.body.style.getPropertyValue('--deepcel-scroll-y')) || 0
-          const top = currentRibbonHeight()
-            + (selectedRange.rowStart - 1 - rowOffset) * ROW_HEIGHT
-            + residual
-          const bottom = top + (selectedRange.rowEnd - selectedRange.rowStart + 1) * ROW_HEIGHT
-          selection.toggleAttribute(
-            'data-active',
-            bottom > currentRibbonHeight() && top < window.innerHeight - STATUS_HEIGHT,
-          )
-        }
-
-        const clear = () => {
-          selectedRange = null
-          delete selection.dataset.active
-          delete selection.dataset.overlay
-          if (selectedRangeElement !== null) delete selectedRangeElement.dataset.deepcelSelectedRange
-          selectedRangeElement = null
-          nameCell.textContent = 'B4'
-        }
-
-        const updateRows = () => {
-          const rows = document.querySelector('[data-skin-chrome="rows"]')
-          if (rows === null) return
-          const count = Math.ceil((window.innerHeight - currentRibbonHeight() - STATUS_HEIGHT) / ROW_HEIGHT) + 3
-          if (rows.children.length !== count) {
-            fillRowCoordinates(rows, rowOffset)
-            return
-          }
-          for (let index = 0; index < count; index += 1) {
-            const cell = rows.children.item(index)
-            const label = String(rowOffset + index)
-            if (cell !== null && cell.textContent !== label) cell.textContent = label
-          }
-        }
-
-        const sizeMessage = (message) => {
-          const contentHeight = Math.max(
-            message.scrollHeight,
-            ...[...message.children].map((child) => child instanceof HTMLElement ? child.scrollHeight : 0),
-          )
-          const text = message.textContent?.trim() ?? ''
-          const visualSingleLine = hasOneVisualTextLine(message)
-          const singleLine = text !== '' && !text.includes('\n')
-            && (visualSingleLine ?? contentHeight <= ROW_HEIGHT * 1.5)
-          const height = singleLine
-            ? ROW_HEIGHT
-            : Math.max(ROW_HEIGHT, Math.ceil(contentHeight / ROW_HEIGHT) * ROW_HEIGHT)
-          const value = `${height}px`
-          if (message.style.getPropertyValue('--deepcel-message-height') !== value) {
-            message.style.setProperty('--deepcel-message-height', value)
-          }
-          message.style.setProperty('--deepcel-message-rows', String(height / ROW_HEIGHT))
-          if (singleLine) message.dataset.deepcelSingleLine = ''
-          else delete message.dataset.deepcelSingleLine
-          message.dataset.deepcelMessageRange = ''
-        }
-
-        const clearMessageCells = (message) => {
-          delete message.dataset.deepcelCellized
-          for (const element of message.querySelectorAll('[data-deepcel-content-cell]')) {
-            delete element.dataset.deepcelContentCell
-            delete element.dataset.deepcelSingleLine
-            element.style.removeProperty('--deepcel-content-cell-height')
-            element.style.removeProperty('--deepcel-content-cell-rows')
-          }
-          for (const element of message.querySelectorAll('[data-deepcel-cell-container]')) {
-            delete element.dataset.deepcelCellContainer
-          }
-        }
-
-        const sizeContentCell = (cell) => {
-          cell.dataset.deepcelContentCell = ''
-          cell.style.removeProperty('--deepcel-content-cell-height')
-          const contentHeight = Math.max(cell.scrollHeight, cell.getBoundingClientRect().height)
-          const height = Math.max(ROW_HEIGHT, Math.ceil(contentHeight / ROW_HEIGHT) * ROW_HEIGHT)
-          cell.style.setProperty('--deepcel-content-cell-height', `${height}px`)
-          cell.style.setProperty('--deepcel-content-cell-rows', String(height / ROW_HEIGHT))
-          if (height === ROW_HEIGHT) cell.dataset.deepcelSingleLine = ''
-          else delete cell.dataset.deepcelSingleLine
-        }
-
-        const syncMessageCells = (message) => {
-          clearMessageCells(message)
-          if (message.querySelector("[class*='userRow']") !== null) return
-
-          const producedFilesRoot = message.querySelector('[data-produced-files-row]')?.parentElement
-          const shellSummary = message.querySelector("[data-sample='bash'][data-variant='bash']")
-          const shellBody = shellSummary?.nextElementSibling
-          const shellBodyCells = shellBody === null || shellBody === undefined
-            ? []
-            : [...shellBody.children].filter((child) => child instanceof HTMLElement)
-          const candidates = [...new Set([
-            ...(producedFilesRoot === undefined ? [] : [producedFilesRoot]),
-            ...(shellSummary === null ? [] : [shellSummary, ...shellBodyCells]),
-            ...message.querySelectorAll(CONTENT_CELL_SELECTOR),
-          ])]
-            .filter((candidate) => {
-              const ancestor = candidate.parentElement?.closest(CONTENT_CELL_SELECTOR)
-              return ancestor === null || ancestor === undefined || !message.contains(ancestor)
-            })
-          if (candidates.length === 0) return
-
-          message.dataset.deepcelCellized = ''
-          for (const cell of candidates) {
-            let container = cell.parentElement
-            while (container !== null && container !== message) {
-              container.dataset.deepcelCellContainer = ''
-              container = container.parentElement
-            }
-            sizeContentCell(cell)
-          }
-          sizeMessage(message)
-        }
-
-        const messageResizeObserver = typeof ResizeObserver === 'undefined'
-          ? undefined
-          : new ResizeObserver((entries) => {
-              for (const entry of entries) {
-                if (entry.target instanceof HTMLElement) sizeMessage(entry.target)
-              }
-            })
-
-        const syncMessages = () => {
-          const live = new Set(document.querySelectorAll('[data-chat-flow-kind]'))
-          for (const message of live) {
-            if (messageElements.has(message)) continue
-            syncMessageCells(message)
-            sizeMessage(message)
-            messageResizeObserver?.observe(message)
-          }
-          for (const message of messageElements) {
-            if (live.has(message)) continue
-            messageResizeObserver?.unobserve(message)
-            clearMessageCells(message)
-            delete message.dataset.deepcelMessageRange
-            delete message.dataset.deepcelSingleLine
-            message.style.removeProperty('--deepcel-message-height')
-            message.style.removeProperty('--deepcel-message-rows')
-          }
-          messageElements.clear()
-          for (const message of live) messageElements.add(message)
-          for (const message of dirtyMessages) {
-            if (live.has(message)) syncMessageCells(message)
-          }
-          dirtyMessages.clear()
-        }
-
-        const sizeComposer = () => {
-          if (composerSeat === null) return
-          const card = composerSeat.querySelector('[data-composer-card]')
-          const contentHeight = Math.max(
-            composerSeat.scrollHeight,
-            card?.scrollHeight ?? 0,
-            card?.getBoundingClientRect().height ?? 0,
-          )
-          composerSeat.style.setProperty(
-            '--deepcel-composer-rows',
-            String(Math.max(1, Math.ceil(contentHeight / ROW_HEIGHT))),
-          )
-          composerSeat.dataset.deepcelComposerRange = ''
-        }
-
-        const composerResizeObserver = typeof ResizeObserver === 'undefined'
-          ? undefined
-          : new ResizeObserver(() => { sizeComposer() })
-
-        const syncFlowLayout = () => {
-          const nextContainers = new Set()
-          const flow = scrollport?.querySelector('[data-chat-flow]') ?? null
-          if (scrollport !== null) {
-            if (flow === null) delete scrollport.dataset.deepcelWorkbookFlow
-            else scrollport.dataset.deepcelWorkbookFlow = ''
-          }
-          let container = flow
-          while (container !== null && container !== scrollport) {
-            nextContainers.add(container)
-            container = container.parentElement
-          }
-          for (const previous of flowContainers) {
-            if (!nextContainers.has(previous)) delete previous.dataset.deepcelFlowContainer
-          }
-          for (const current of nextContainers) current.dataset.deepcelFlowContainer = ''
-          flowContainers.clear()
-          for (const current of nextContainers) flowContainers.add(current)
-
-          const nextComposer = flow === null
-            ? null
-            : scrollport?.querySelector('[data-composer-seat]') ?? null
-          if (nextComposer !== composerSeat) {
-            if (composerSeat !== null) {
-              composerResizeObserver?.unobserve(composerSeat)
-              delete composerSeat.dataset.deepcelComposerRange
-              composerSeat.style.removeProperty('--deepcel-composer-rows')
-            }
-            composerSeat = nextComposer
-            if (composerSeat !== null) composerResizeObserver?.observe(composerSeat)
-          }
-          sizeComposer()
-
-          if (scrollport !== null && flow !== null) {
-            const top = scrollport.getBoundingClientRect().top
-            const ribbonHeight = currentRibbonHeight()
-            const phase = ((top - ribbonHeight) % ROW_HEIGHT + ROW_HEIGHT) % ROW_HEIGHT
-            scrollport.style.setProperty('--deepcel-flow-padding-top', `${(ROW_HEIGHT - phase) % ROW_HEIGHT}px`)
-          } else {
-            scrollport?.style.removeProperty('--deepcel-flow-padding-top')
-          }
-        }
-
-        const syncScrollCoordinates = () => {
-          if (scrollport === null) return
-          const delta = scrollport.scrollTop - baselineScrollTop
-          const nextOffset = Math.trunc(delta / ROW_HEIGHT)
-          const residual = delta - nextOffset * ROW_HEIGHT
-          document.body.style.setProperty('--deepcel-scroll-y', `${-residual}px`)
-          document.body.style.setProperty('--deepcel-row-offset', String(nextOffset))
-          document.body.style.setProperty('--deepcel-row-offset-y', `${-nextOffset * ROW_HEIGHT}px`)
-          if (nextOffset !== rowOffset) {
-            rowOffset = nextOffset
-            updateRows()
-          }
-          syncSelectionVisibility()
-        }
-
-        const onScroll = () => {
-          syncScrollCoordinates()
-        }
-
-        const bindScrollport = () => {
-          const next = document.querySelector("[data-phase='active'] [data-conversation-scroll]")
-          if (next === scrollport) {
-            syncFlowLayout()
-            syncMessages()
-            return
-          }
-          scrollport?.removeEventListener('scroll', onScroll)
-          scrollport?.style.removeProperty('--deepcel-flow-padding-top')
-          scrollport = next
-          rowOffset = 0
-          document.body.style.setProperty('--deepcel-scroll-y', '0px')
-          document.body.style.setProperty('--deepcel-row-offset', '0')
-          document.body.style.setProperty('--deepcel-row-offset-y', '0px')
-          updateRows()
-          syncSelectionVisibility()
-          if (scrollport === null) {
-            syncFlowLayout()
-            return
-          }
-          baselineScrollTop = scrollport.scrollTop
-          scrollport.addEventListener('scroll', onScroll, { passive: true })
-          if (baselineFrame !== undefined) cancelAnimationFrame(baselineFrame)
-          baselineFrame = requestAnimationFrame(() => {
-            baselineFrame = requestAnimationFrame(() => {
-              baselineFrame = undefined
-              if (scrollport === null) return
-              baselineScrollTop = scrollport.scrollTop
-              syncScrollCoordinates()
-            })
-          })
-          syncFlowLayout()
-          syncMessages()
-        }
-
-        const resize = () => {
-          const columns = Math.ceil((window.innerWidth - ROW_GUTTER) / CELL_WIDTH) + 1
-          const rows = Math.ceil((window.innerHeight - currentRibbonHeight() - STATUS_HEIGHT) / ROW_HEIGHT) + 3
-          const centeredSpace = Math.max(0, window.innerWidth - ROW_GUTTER - COMPOSER_WIDTH) / 2
-          const composerColumn = Math.max(0, Math.round(centeredSpace / CELL_WIDTH))
-          const centeredChatSpace = Math.max(0, window.innerWidth - ROW_GUTTER - CHAT_WIDTH) / 2
-          const chatColumn = Math.max(0, Math.round(centeredChatSpace / CELL_WIDTH))
-          const cells = []
-          for (let row = 0; row < rows; row += 1) {
-            for (let column = 0; column < columns; column += 1) {
-              const cell = document.createElement('span')
-              cell.className = cls('worksheetCell')
-              cell.dataset.cell = `${columnLabel(column)}${rowOffset + row}`
-              cells.push(cell)
-            }
-          }
-          grid.style.setProperty('--deepcel-grid-columns', String(columns))
-          document.body.style.setProperty('--deepcel-composer-x', `${composerColumn * CELL_WIDTH}px`)
-          document.body.style.setProperty('--deepcel-chat-x', `${chatColumn * CELL_WIDTH}px`)
-          grid.replaceChildren(...cells)
-          for (const message of messageElements) syncMessageCells(message)
-          bindScrollport()
-          syncSelectionVisibility()
-        }
-
-        const select = (range, overlay = false, element, segment = '') => {
-          selectedRange = range
-          if (selectedRangeElement !== element) {
-            if (selectedRangeElement !== null) delete selectedRangeElement.dataset.deepcelSelectedRange
-            selectedRangeElement = element ?? null
-            if (selectedRangeElement !== null) selectedRangeElement.dataset.deepcelSelectedRange = segment
-          }
-          selection.dataset.active = ''
-          if (overlay) selection.dataset.overlay = ''
-          else delete selection.dataset.overlay
-          selection.style.setProperty('--deepcel-selection-x', `${range.columnStart * CELL_WIDTH}px`)
-          selection.style.setProperty('--deepcel-selection-y', `${(range.rowStart - 1) * ROW_HEIGHT}px`)
-          selection.style.setProperty('--deepcel-selection-width', `${(range.columnEnd - range.columnStart + 1) * CELL_WIDTH}px`)
-          selection.style.setProperty('--deepcel-selection-height', `${(range.rowEnd - range.rowStart + 1) * ROW_HEIGHT}px`)
-          nameCell.textContent = rangeName(range)
-          syncSelectionVisibility()
-        }
-
-        const onSheetClick = (event) => {
-          if (!(event.target instanceof HTMLElement)) return
-          if (event.target.closest('[data-skin-chrome], [role="dialog"]') !== null) return
-          if (event.target.closest('#root [data-phase], #root [data-conversation-scroll]') === null) return
-          const sidebarOffset = Number.parseFloat(document.body.style.getPropertyValue('--deepcel-sidebar-offset')) || 0
-          const origin = sidebarOffset + ROW_GUTTER
-          const ribbonHeight = currentRibbonHeight()
-          if (event.clientX < origin || event.clientY < ribbonHeight || event.clientY >= window.innerHeight - STATUS_HEIGHT) return
-
-          const heroHeadline = event.target.closest(
-            "[data-phase='hero'] [class*='headline']:has(> [class*='headlineText'])",
-          )
-          const heroHeadlineRect = heroHeadline?.getBoundingClientRect()
-          if (heroHeadline !== null && heroHeadline !== undefined
-            && heroHeadlineRect !== undefined && heroHeadlineRect.width > 0 && heroHeadlineRect.height > 0) {
-            const relativeX = event.clientX - heroHeadlineRect.left
-            const title = heroHeadline.querySelector("[class*='headlineText']")
-            const preview = heroHeadline.querySelector("[class*='previewBadge']")
-            const segment = relativeX < CELL_WIDTH
-              ? { start: heroHeadlineRect.left, end: heroHeadlineRect.left + CELL_WIDTH, element: heroHeadline, kind: 'formula' }
-              : relativeX >= heroHeadlineRect.width - CELL_WIDTH
-                ? { start: heroHeadlineRect.right - CELL_WIDTH, end: heroHeadlineRect.right, element: preview, kind: 'preview' }
-                : { start: heroHeadlineRect.left + CELL_WIDTH, end: heroHeadlineRect.right - CELL_WIDTH, element: title, kind: 'title' }
-            if (segment.element === null) return
-            select({
-              columnStart: Math.max(0, Math.floor((segment.start - origin) / CELL_WIDTH)),
-              columnEnd: Math.max(0, Math.ceil((segment.end - origin) / CELL_WIDTH) - 1),
-              rowStart: Math.max(1, Math.floor((heroHeadlineRect.top - ribbonHeight) / ROW_HEIGHT) + 1),
-              rowEnd: Math.max(1, Math.ceil((heroHeadlineRect.bottom - ribbonHeight) / ROW_HEIGHT)),
-            }, true, segment.element, segment.kind)
-            return
-          }
-
-          const composer = event.target.closest('[data-composer-card]')
-          const rect = composer?.getBoundingClientRect()
-          if (composer !== null && composer !== undefined && rect !== undefined && rect.width > 0 && rect.height > 0) {
-            select({
-              columnStart: Math.max(0, Math.floor((rect.left - origin) / CELL_WIDTH)),
-              columnEnd: Math.max(0, Math.ceil((rect.right - origin) / CELL_WIDTH) - 1),
-              rowStart: Math.max(1, Math.floor((rect.top - ribbonHeight) / ROW_HEIGHT) + 1),
-              rowEnd: Math.max(1, Math.ceil((rect.bottom - ribbonHeight) / ROW_HEIGHT)),
-            })
-            return
-          }
-
-          const column = Math.floor((event.clientX - origin) / CELL_WIDTH)
-          const scrollY = Number.parseFloat(document.body.style.getPropertyValue('--deepcel-scroll-y')) || 0
-          const row = rowOffset + Math.floor((event.clientY - ribbonHeight - scrollY) / ROW_HEIGHT) + 1
-          select({ columnStart: column, columnEnd: column, rowStart: row, rowEnd: row })
-        }
-
-        document.addEventListener('click', onSheetClick, true)
-        const worksheetObserver = new MutationObserver((records) => {
-          for (const record of records) {
-            const target = record.target instanceof HTMLElement ? record.target : record.target.parentElement
-            const message = target?.closest('[data-chat-flow-kind]')
-            if (message !== null && message !== undefined) dirtyMessages.add(message)
-            for (const node of record.addedNodes) {
-              if (!(node instanceof HTMLElement)) continue
-              const addedMessage = node.matches('[data-chat-flow-kind]')
-                ? node
-                : node.closest('[data-chat-flow-kind]')
-              if (addedMessage !== null) dirtyMessages.add(addedMessage)
-            }
-          }
-          if (reconcileFrame !== undefined) return
-          reconcileFrame = requestAnimationFrame(() => {
-            reconcileFrame = undefined
-            bindScrollport()
-          })
-        })
-        worksheetObserver.observe(document.body, { childList: true, subtree: true })
-        resize()
-        return {
-          grid,
-          selection,
-          clear,
-          resize,
-          dispose() {
-            document.removeEventListener('click', onSheetClick, true)
-            worksheetObserver.disconnect()
-            scrollport?.removeEventListener('scroll', onScroll)
-            if (baselineFrame !== undefined) cancelAnimationFrame(baselineFrame)
-            if (reconcileFrame !== undefined) cancelAnimationFrame(reconcileFrame)
-            messageResizeObserver?.disconnect()
-            composerResizeObserver?.disconnect()
-            for (const message of messageElements) {
-              clearMessageCells(message)
-              delete message.dataset.deepcelMessageRange
-              delete message.dataset.deepcelSingleLine
-              message.style.removeProperty('--deepcel-message-height')
-              message.style.removeProperty('--deepcel-message-rows')
-            }
-            for (const container of flowContainers) delete container.dataset.deepcelFlowContainer
-            if (composerSeat !== null) {
-              delete composerSeat.dataset.deepcelComposerRange
-              composerSeat.style.removeProperty('--deepcel-composer-rows')
-            }
-            scrollport?.style.removeProperty('--deepcel-flow-padding-top')
-            if (scrollport !== null) delete scrollport.dataset.deepcelWorkbookFlow
-            document.body.style.removeProperty('--deepcel-composer-x')
-            document.body.style.removeProperty('--deepcel-chat-x')
-            document.body.style.removeProperty('--deepcel-scroll-y')
-            document.body.style.removeProperty('--deepcel-row-offset')
-            document.body.style.removeProperty('--deepcel-row-offset-y')
-            if (selectedRangeElement !== null) delete selectedRangeElement.dataset.deepcelSelectedRange
-            grid.remove()
-            selection.remove()
-          },
-        }
-      }
-
-      // ------------------------------------------------------------------
-      // workbook chrome
-      // ------------------------------------------------------------------
-      function createWorkbookChrome() {
-        const chrome = document.createElement('div')
-        chrome.className = cls('workbookChrome')
-        chrome.dataset.skinChrome = 'workbook'
-
-        const titleRow = document.createElement('div')
-        titleRow.className = cls('titleRow')
-        const titleCell = makeCell('titleCell', 'DSH Workbook')
-        const headerControls = document.createElement('div')
-        headerControls.className = cls('headerControls')
-        headerControls.dataset.headerControls = ''
-        titleRow.append(
-          makeCell('quickCell', 'Save'),
-          makeCell('quickCell', 'Undo'),
-          headerControls,
-          titleCell,
-          makeCell('accountCell', 'Shared'),
-        )
-
-        const tabs = document.createElement('div')
-        tabs.className = cls('ribbonTabs')
-        const ribbonTabs = new Map()
-        for (const spec of RIBBON_TABS) {
-          const tab = makeControl('ribbonTab', `ribbon-${spec.id}`)
-          tab.textContent = spec.label
-          tab.dataset.ribbonTab = spec.id
-          if (spec.id === 'home') tab.hidden = true
-          tab.addEventListener('click', () => {
-            chrome.dispatchEvent(new CustomEvent('deepcel-ribbon-change', { detail: spec.id }))
-          })
-          ribbonTabs.set(spec.id, tab)
-          tabs.append(tab)
-        }
-
-        const tools = document.createElement('div')
-        tools.className = cls('toolRow')
-        const newSession = makeControl('toolCell', 'new-session')
-        const newWorkspace = makeControl('toolCell', 'new-workspace')
-        newWorkspace.addEventListener('click', () => {
-          clickNativeButton([], ['添加工作区', 'Add workspace'])
-        })
-        const settings = makeControl('toolCell', 'settings')
-        settings.addEventListener('click', toggleNativeSettings)
-        const workspace = makeControl('toolCell', 'workspace')
-        const preset = makeControl('toolCell', 'preset')
-        const permission = makeControl('toolCell', 'permission')
-        const model = makeControl('toolCell', 'model')
-        const thinking = makeControl('toolCell', 'thinking')
-        for (const label of TOOL_CELLS) tools.append(makeCell('toolCell', label))
-
-        const formula = document.createElement('div')
-        formula.className = cls('formulaRow')
-        const nameCell = makeCell('nameCell', 'B4')
-        nameCell.dataset.cellName = ''
-        const formulaCell = makeCell('formulaCell', '')
-        formula.append(
-          nameCell,
-          makeCell('formulaLabel', 'fx'),
-          formulaCell,
-        )
-
-        const columns = document.createElement('div')
-        columns.className = cls('columnRow')
-        fillColumnCoordinates(columns)
-
-        chrome.append(titleRow, tabs, tools, formula, columns)
-        return {
-          chrome,
-          columns,
-          controls: {
-            ribbonTabs, tools, formulaCell, titleCell, headerControls, newSession, newWorkspace, settings,
-            workspace, preset, permission, model, thinking,
-          },
-          nameCell,
-        }
-      }
-
-      function createRowChrome() {
-        const rows = document.createElement('div')
-        rows.className = cls('rowChrome')
-        rows.dataset.skinChrome = 'rows'
-        rows.setAttribute('aria-hidden', 'true')
-        fillRowCoordinates(rows)
-        return rows
-      }
-
-      function findShellParts() {
-        const sidebar = document.querySelector("#root [class*='sidebarCol']")
-        const frame = sidebar?.parentElement
-        if (sidebar === null || sidebar === undefined || frame === null || frame === undefined) return undefined
-        return { frame, sidebar }
-      }
-
-      function sidebarTargetWidth(frame, sidebar) {
-        const firstTrack = /^([0-9]+(?:\.[0-9]+)?)px(?:\s|$)/.exec(frame.style.gridTemplateColumns.trim())
-        return Math.round(firstTrack === null ? sidebar.getBoundingClientRect().width : Number(firstTrack[1]))
-      }
-
-      function createStatusChrome() {
-        const footer = document.createElement('div')
-        footer.className = cls('statusChrome')
-        footer.dataset.skinChrome = 'status'
-        const sidebar = makeControl('sheetNavCell', 'sidebar')
-        sidebar.addEventListener('click', toggleSidebar)
-        const bottomPanel = makeControl('statusCell', 'bottom-panel')
-        bottomPanel.textContent = '面板'
-        bottomPanel.title = '打开/收起底部面板'
-        bottomPanel.addEventListener('click', toggleBottomPanel)
-        const details = makeControl('statusCell', 'details-panel')
-        details.textContent = '详情'
-        details.title = '打开/收起右侧详情'
-        details.addEventListener('click', toggleDetailsPanel)
-        const workbookTabs = document.createElement('div')
-        workbookTabs.className = cls('workbookTabs')
-        workbookTabs.setAttribute('role', 'tablist')
-        const addWorkbook = makeControl('newSheetCell', 'new-workbook')
-        const language = makeCell('statusCell', localeStatus())
-        language.dataset.localeStatus = ''
-        const statistics = makeCell('statisticsCell', '')
-        statistics.dataset.statisticsStatus = ''
-        footer.append(
-          sidebar,
-          bottomPanel,
-          details,
-          workbookTabs,
-          addWorkbook,
-          makeCell('statusSpacer', ''),
-          makeCell('statusCell', 'Ready'),
-          statistics,
-          language,
-          makeCell('zoomCell', '-  100%  +'),
-        )
-        return { footer, sidebar, workbookTabs, addWorkbook, language, statistics }
-      }
-
-      function activeSessionHeader() {
-        return document.querySelector("#root [data-phase='active'] > header")
-      }
-
-      function selectedNativeSessionRow() {
-        return document.querySelector("#root [class*='sessionRow'][role='treeitem'][aria-selected='true']") ?? undefined
-      }
-
-      function proxyButton(source, text, action) {
-        const proxy = makeControl('toolCell', action)
-        proxy.textContent = text
-        proxy.disabled = source.disabled
-        proxy.setAttribute('aria-pressed', source.getAttribute('aria-selected') ?? 'false')
-        proxy.addEventListener('click', () => { source.click() })
-        return proxy
-      }
-
-      function currentSessionTitle(header) {
-        const navigation = header.querySelector('nav')
-        const current = navigation?.querySelector('button:disabled')
-          ?? navigation?.querySelector('button:last-of-type')
-        return current?.textContent?.trim() || navigation?.textContent?.trim() || ''
-      }
-
-      function headerActionProjections(actions) {
-        if (actions === null || actions === undefined) return []
-        const projections = []
-        for (const entry of actions.children) {
-          const buttons = entry instanceof HTMLButtonElement
-            ? [entry]
-            : [...entry.querySelectorAll('button')]
-          if (buttons.length > 0) {
-            for (const button of buttons) {
-              const label = button.textContent?.trim() || button.getAttribute('aria-label') || ''
-              if (label !== '') projections.push({ label, source: button })
-            }
-            continue
-          }
-          const label = entry.textContent?.trim() ?? ''
-          if (label !== '') projections.push({ label })
-        }
-        return projections
-      }
-
-      function createChoiceDialog(kind, labels, choices, current, onConfirm, onClose) {
-        const overlay = document.createElement('div')
-        overlay.className = cls('choiceOverlay')
-        overlay.dataset.deepcelChoiceDialog = kind
-        const dialog = document.createElement('section')
-        dialog.className = cls('choiceDialog')
-        dialog.setAttribute('role', 'dialog')
-        dialog.setAttribute('aria-modal', 'true')
-        const heading = document.createElement('div')
-        heading.className = cls('choiceHeading')
-        heading.textContent = labels[kind]
-        const select = document.createElement('select')
-        select.className = cls('choiceSelect')
-        for (const choice of choices) {
-          const option = document.createElement('option')
-          option.value = choice
-          option.textContent = choice
-          option.selected = choice === current
-          select.append(option)
-        }
-        const actions = document.createElement('div')
-        actions.className = cls('choiceActions')
-        const cancel = makeControl('choiceButton', 'choice-cancel')
-        cancel.textContent = labels.cancel
-        cancel.addEventListener('click', onClose)
-        const confirm = makeControl('choiceButton', 'choice-confirm')
-        confirm.textContent = labels.confirm
-        confirm.disabled = choices.length === 0
-        confirm.addEventListener('click', () => { onConfirm(select.value) })
-        actions.append(cancel, confirm)
-        dialog.append(heading, select, actions)
-        overlay.append(dialog)
-        overlay.addEventListener('mousedown', (event) => { if (event.target === overlay) onClose() })
-        return overlay
-      }
-
-      // ------------------------------------------------------------------
-      // apply()
-      // ------------------------------------------------------------------
-      const originalTitle = document.title
-
-      // Chrome marker: geometry rules in skin.css/patches.css (ribbon offset,
-      // hero composer placement, worksheet flow) are gated behind this body
-      // attribute so a declarative-only activation (hooks refused for
-      // locally-dropped skins) keeps the stock layout intact.
-      body.dataset.deepcelChrome = ''
-
-      const { chrome: workbook, columns, controls, nameCell } = createWorkbookChrome()
-      const worksheet = createWorksheetSurface(nameCell)
-      const rows = createRowChrome()
-      const {
-        footer: status,
-        sidebar: sidebarControl,
-        workbookTabs,
-        addWorkbook,
-        language,
-        statistics,
-      } = createStatusChrome()
-      let sidebarOpen = false
-      let activeRibbon = 'file'
-      let hadActiveSession = false
-      let choiceDialog = null
-      let formulaInput = null
-      let formulaHeight = FORMULA_HEIGHT
-      let choiceGeneration = 0
-      let workbookSequence = 0
-      let selectionSessionRow = selectedNativeSessionRow()
-      const workbookStates = []
-      let activeWorkbookKey = ''
-      let pendingWorkbookKey = ''
-      let pendingWorkbookReady = false
-
-      const createBlankWorkbook = () => {
-        const state = {
-          key: `workbook-${++workbookSequence}`,
-          title: labelsFor().newWorkbook,
-          blank: true,
-        }
-        workbookStates.push(state)
-        activeWorkbookKey = state.key
-        return state
-      }
-      createBlankWorkbook()
-
-      const openWorkbook = (state) => {
-        activeWorkbookKey = state.key
-        renderWorkbookTabs()
-        if (state.source?.isConnected === true) state.source.click()
-        else if (state.blank) clickNativeButton([], ['新建会话', 'New session'])
-        else {
-          // session row fallback by title, then new session
-          const row = [...document.querySelectorAll("#root [class*='sessionRow'][role='treeitem']")]
-            .find((candidate) => (candidate.textContent ?? '').includes(state.title))
-          if (row !== undefined) row.click()
-          else clickNativeButton([], ['新建会话', 'New session'])
-        }
-      }
-
-      const closeWorkbook = (state) => {
-        const index = workbookStates.indexOf(state)
-        if (index < 0) return
-        const wasActive = state.key === activeWorkbookKey
-        if (state.key === pendingWorkbookKey) {
-          pendingWorkbookKey = ''
-          pendingWorkbookReady = false
-        }
-        workbookStates.splice(index, 1)
-        if (workbookStates.length === 0) createBlankWorkbook()
-        if (wasActive) {
-          const fallback = workbookStates[Math.min(index, workbookStates.length - 1)]
-          activeWorkbookKey = fallback.key
-          renderWorkbookTabs()
-          if (fallback.source?.isConnected === true) fallback.source.click()
-          else if (fallback.blank) clickNativeButton([], ['新建会话', 'New session'])
-          return
-        }
-        renderWorkbookTabs()
-      }
-
-      function renderWorkbookTabs() {
-        const labels = labelsFor()
-        const signature = `${labels.closeWorkbook}|${activeWorkbookKey}|${workbookStates
-          .map((state) => `${state.key}:${state.title}`).join('|')}`
-        if (workbookTabs.dataset.workbookSignature === signature) return
-        const tabs = workbookStates.map((state) => {
-          const tab = document.createElement('div')
-          tab.className = cls('sheetTabCell')
-          tab.dataset.workbookKey = state.key
-          tab.toggleAttribute('data-active', state.key === activeWorkbookKey)
-          tab.setAttribute('role', 'presentation')
-          const label = makeControl('workbookTabLabel', `workbook-${state.key}`)
-          label.textContent = state.title
-          label.setAttribute('role', 'tab')
-          label.setAttribute('aria-selected', String(state.key === activeWorkbookKey))
-          label.addEventListener('click', () => { openWorkbook(state) })
-          const close = makeControl('workbookClose', `close-${state.key}`)
-          close.textContent = '×'
-          close.setAttribute('aria-label', `${labels.closeWorkbook}: ${state.title}`)
-          close.addEventListener('click', (event) => {
-            event.stopPropagation()
-            closeWorkbook(state)
-          })
-          tab.append(label, close)
-          return tab
-        })
-        workbookTabs.replaceChildren(...tabs)
-        workbookTabs.dataset.workbookSignature = signature
-      }
-
-      const syncWorkbookTabs = () => {
-        const labels = labelsFor()
-        for (const state of workbookStates) {
-          if (state.blank) state.title = labels.newWorkbook
-        }
-        const phase = document.querySelector('#root [data-phase]')?.dataset.phase
-        if (phase === 'settling') {
-          renderWorkbookTabs()
-          return
-        }
-        const header = activeSessionHeader()
-        if (header === null) {
-          let state = workbookStates.find((item) => item.key === activeWorkbookKey && item.blank)
-            ?? workbookStates.findLast((item) => item.blank)
-          state ??= createBlankWorkbook()
-          state.blank = true
-          state.title = labels.newWorkbook
-          delete state.sessionId
-          delete state.source
-          activeWorkbookKey = state.key
-          if (phase === 'hero' && state.key === pendingWorkbookKey) pendingWorkbookReady = true
-          renderWorkbookTabs()
-          return
-        }
-        if (activeWorkbookKey === pendingWorkbookKey && !pendingWorkbookReady) {
-          renderWorkbookTabs()
-          return
-        }
-        const title = currentSessionTitle(header) || labels.newWorkbook
-        const source = selectedNativeSessionRow()
-        let state = source === undefined
-          ? undefined
-          : workbookStates.find((item) => item.source === source)
-        state ??= workbookStates.find((item) =>
-          item.key === activeWorkbookKey
-            && (item.source === undefined || item.source.isConnected === false))
-        if (state === undefined) {
-          state = createBlankWorkbook()
-        }
-        state.blank = false
-        state.title = title
-        if (source !== undefined) state.source = source
-        activeWorkbookKey = state.key
-        if (state.key === pendingWorkbookKey) {
-          pendingWorkbookKey = ''
-          pendingWorkbookReady = false
-        }
-        renderWorkbookTabs()
-      }
-
-      controls.newSession.addEventListener('click', () => {
-        const state = createBlankWorkbook()
-        pendingWorkbookKey = state.key
-        pendingWorkbookReady = document.querySelector('#root [data-phase]')?.dataset.phase === 'hero'
-        renderWorkbookTabs()
-        clickNativeButton([], ['新建会话', 'New session'])
-      })
-      addWorkbook.addEventListener('click', () => { controls.newSession.click() })
-
-      const closeChoiceDialog = () => {
-        choiceGeneration += 1
-        choiceDialog?.remove()
-        choiceDialog = null
-      }
-      const openChoiceDialog = (kind) => {
-        const generation = ++choiceGeneration
-        choiceDialog?.remove()
-        choiceDialog = null
-        const loadChoices = kind === 'workspace' || kind === 'preset'
-          ? heroChoices(kind)
-          : kind === 'permission' ? permissionChoices() : modelChoices(kind)
-        void loadChoices.then((choices) => {
-          if (generation !== choiceGeneration) return
-          const labels = labelsFor()
-          const current = kind === 'workspace' || kind === 'preset'
-            ? nativeHeroChoiceTrigger(kind)?.textContent?.trim() ?? ''
-            : kind === 'permission'
-              ? nativePermissionTrigger()?.textContent?.trim() ?? ''
-              : modelLabels()[kind]
-          choiceDialog = createChoiceDialog(kind, labels, choices, current, (choice) => {
-            if (kind === 'workspace' || kind === 'preset') void applyHeroChoice(kind, choice)
-            else if (kind === 'permission') void applyPermissionChoice(choice)
-            else void applyModelChoice(kind, choice)
-            closeChoiceDialog()
-          }, closeChoiceDialog)
-          body.append(choiceDialog)
-        })
-      }
-      controls.workspace.addEventListener('click', () => { openChoiceDialog('workspace') })
-      controls.preset.addEventListener('click', () => { openChoiceDialog('preset') })
-      controls.permission.addEventListener('click', () => { openChoiceDialog('permission') })
-      controls.model.addEventListener('click', () => { openChoiceDialog('model') })
-      controls.thinking.addEventListener('click', () => { openChoiceDialog('thinking') })
-
-      const syncCopy = () => {
-        const labels = labelsFor()
-        sidebarControl.textContent = sidebarOpen ? '<' : '>'
-        sidebarControl.title = sidebarOpen ? labels.sidebarHide : labels.sidebarShow
-        sidebarControl.setAttribute('aria-label', sidebarOpen ? labels.sidebarHide : labels.sidebarShow)
-        controls.ribbonTabs.get('file').textContent = labels.file
-        controls.ribbonTabs.get('home').textContent = labels.conversation
-        controls.ribbonTabs.get('manage').textContent = labels.manage
-        controls.newSession.textContent = labels.newSession
-        controls.newSession.setAttribute('aria-label', labels.newSession)
-        controls.newWorkspace.textContent = labels.newWorkspace
-        controls.newWorkspace.setAttribute('aria-label', labels.newWorkspace)
-        controls.settings.textContent = labels.settings
-        controls.settings.setAttribute('aria-label', labels.settings)
-        controls.workspace.setAttribute('aria-label', labels.workspace)
-        controls.preset.setAttribute('aria-label', labels.preset)
-        controls.permission.setAttribute('aria-label', labels.permission)
-        controls.model.setAttribute('aria-label', labels.model)
-        controls.thinking.setAttribute('aria-label', labels.thinking)
-        addWorkbook.textContent = labels.addWorkbook
-        addWorkbook.setAttribute('aria-label', labels.addWorkbook)
-        syncWorkbookTabs()
-      }
-
-      const syncShell = () => {
-        const currentSessionRowNow = selectedNativeSessionRow()
-        if (currentSessionRowNow !== selectionSessionRow) {
-          selectionSessionRow = currentSessionRowNow
-          worksheet.clear()
-        }
-        const shell = findShellParts()
-        if (shell === undefined) return
-        const { frame, sidebar } = shell
-        sidebarOpen = !frame.hasAttribute('data-sidebar-collapsed')
-        const offset = sidebarOpen ? sidebarTargetWidth(frame, sidebar) : 0
-        body.dataset.deepcelSidebar = sidebarOpen ? 'open' : 'closed'
-        body.style.setProperty('--deepcel-sidebar-offset', `${offset}px`)
-        sidebarControl.setAttribute('aria-pressed', String(sidebarOpen))
-        syncCopy()
-      }
-
-      const syncRibbon = () => {
-        controls.settings.setAttribute('aria-pressed', String(nativeSettingsTrigger()?.getAttribute('aria-expanded') === 'true'))
-        const header = activeSessionHeader()
-        const hasActiveSession = header !== null
-        if (hasActiveSession && !hadActiveSession) activeRibbon = 'home'
-        if (!hasActiveSession && hadActiveSession && activeRibbon === 'home') activeRibbon = 'file'
-        hadActiveSession = hasActiveSession
-
-        controls.ribbonTabs.get('home').hidden = !hasActiveSession
-
-        for (const [id, tab] of controls.ribbonTabs) tab.toggleAttribute('data-active', id === activeRibbon)
-        const labels = labelsFor()
-        const heroChoicesNow = nativeHeroChoiceTriggers()
-        const permissionTrigger = nativePermissionTrigger()
-        const models = modelLabels()
-        controls.workspace.textContent = `${labels.workspace}: ${heroChoicesNow.workspace?.textContent?.trim() || '-'}`
-        controls.workspace.disabled = heroChoicesNow.workspace === undefined || heroChoicesNow.workspace.disabled
-        controls.preset.textContent = `${labels.preset}: ${heroChoicesNow.preset?.textContent?.trim() || '-'}`
-        controls.preset.disabled = heroChoicesNow.preset === undefined || heroChoicesNow.preset.disabled
-        controls.permission.textContent = `${labels.permission}: ${permissionTrigger?.textContent?.trim() || '-'}`
-        controls.permission.disabled = permissionTrigger === undefined || permissionTrigger.disabled
-        controls.model.textContent = `${labels.model}: ${models.model || '-'}`
-        controls.model.disabled = nativeModelTrigger()?.disabled ?? true
-        controls.thinking.textContent = `${labels.thinking}: ${models.thinking || '-'}`
-        controls.thinking.disabled = nativeModelTrigger()?.disabled ?? true
-        const desired = []
-        if (activeRibbon === 'file') {
-          desired.push(
-            controls.newWorkspace, controls.newSession, controls.settings,
-          )
-        } else if (activeRibbon === 'home' && header !== null) {
-          const sources = [...header.querySelectorAll("[role='tablist'] [role='tab']")]
-          if (sources.length === 0) {
-            const chat = makeControl('toolCell', 'view-chat')
-            chat.textContent = labels.chat
-            chat.setAttribute('role', 'tab')
-            chat.setAttribute('aria-selected', 'true')
-            desired.push(chat)
-          }
-          for (const [index, source] of sources.entries()) {
-            const label = index === 0 ? labels.chat : source.textContent?.trim() || `View ${index + 1}`
-            const proxy = proxyButton(source, label, `view-${index}`)
-            proxy.setAttribute('role', 'tab')
-            proxy.setAttribute('aria-selected', source.getAttribute('aria-selected') ?? 'false')
-            desired.push(proxy)
-          }
-        } else if (activeRibbon === 'manage') {
-          if (heroChoicesNow.workspace !== undefined || heroChoicesNow.preset !== undefined) {
-            desired.push(controls.workspace, controls.preset)
-          }
-          desired.push(controls.permission, controls.model, controls.thinking)
-        } else {
-          for (const label of TOOL_CELLS) desired.push(makeCell('toolCell', label))
-        }
-        const toolsSignature = `${activeRibbon}|${desired.map((item) => `${item.textContent}:${item.getAttribute('aria-selected')}`).join('|')}`
-        if (controls.tools.dataset.ribbonSignature !== toolsSignature) {
-          controls.tools.replaceChildren(...desired)
-          controls.tools.dataset.ribbonSignature = toolsSignature
-        }
-        syncWorkbookTabs()
-
-        for (const source of document.querySelectorAll('[data-deepcel-header-source]')) {
-          if (source !== header) delete source.dataset.deepcelHeaderSource
-        }
-        if (header === null) {
-          controls.titleCell.textContent = 'DSH Workbook'
-          controls.headerControls.replaceChildren()
-          delete controls.titleCell.dataset.titleSignature
-          return
-        }
-        header.dataset.deepcelHeaderSource = ''
-        const title = currentSessionTitle(header)
-        const titleRow = header.firstElementChild
-        const actions = titleRow?.lastElementChild
-        const actionItems = headerActionProjections(actions)
-        const modeItem = actionItems.find((item) => item.source === undefined)
-        const controlItems = actionItems.filter((item) => item !== modeItem)
-        const titleSignature = [title, modeItem?.label ?? '', ...controlItems.map((item) => item.label)].join('|')
-        if (controls.titleCell.dataset.titleSignature !== titleSignature) {
-          const projected = [makeCell('topTitle', title)]
-          if (modeItem !== undefined) projected.push(makeCell('topMode', `| ${modeItem.label}`))
-          const projectedControls = []
-          for (const item of controlItems) {
-            const index = actionItems.indexOf(item)
-            if (item.source === undefined) projectedControls.push(makeCell('topToken', item.label))
-            else {
-              const proxy = makeControl('topToken', `header-action-${index}`)
-              proxy.textContent = item.label
-              proxy.addEventListener('click', () => { item.source?.click() })
-              projectedControls.push(proxy)
-            }
-          }
-          controls.titleCell.replaceChildren(...projected)
-          controls.headerControls.replaceChildren(...projectedControls)
-          controls.titleCell.dataset.titleSignature = titleSignature
-        }
-      }
-
-      const resizeFormulaInput = () => {
-        body.style.setProperty('--deepcel-formula-height', `${FORMULA_HEIGHT}px`)
-        body.style.setProperty('--deepcel-ribbon-height', `${RIBBON_HEIGHT}px`)
-        const contentHeight = formulaInput === null
-          ? FORMULA_HEIGHT
-          : Math.max(FORMULA_HEIGHT, formulaInput.scrollHeight)
-        const lines = Math.max(1, Math.ceil((contentHeight - 10) / FORMULA_LINE_HEIGHT))
-        const nextHeight = Math.min(
-          FORMULA_HEIGHT + (FORMULA_MAX_LINES - 1) * FORMULA_LINE_HEIGHT,
-          10 + lines * FORMULA_LINE_HEIGHT,
-        )
-        body.style.setProperty('--deepcel-formula-height', `${nextHeight}px`)
-        body.style.setProperty('--deepcel-ribbon-height', `${RIBBON_HEIGHT + nextHeight - FORMULA_HEIGHT}px`)
-        formulaInput?.toggleAttribute('data-deepcel-formula-overflow', contentHeight > nextHeight)
-        if (formulaHeight === nextHeight) return
-        formulaHeight = nextHeight
-        fillRowCoordinates(rows)
-        worksheet.resize()
-      }
-
-      const syncFormulaInput = () => {
-        const next = activeComposer()?.querySelector('textarea') ?? null
-        const nextOwner = next?.closest('[data-composer-seat]') ?? null
-        for (const input of document.querySelectorAll('[data-deepcel-formula-input]')) {
-          if (input !== next) delete input.dataset.deepcelFormulaInput
-        }
-        for (const owner of document.querySelectorAll('[data-deepcel-formula-owner]')) {
-          if (owner !== nextOwner) delete owner.dataset.deepcelFormulaOwner
-        }
-        if (next !== formulaInput) {
-          formulaInput?.removeEventListener('input', resizeFormulaInput)
-          formulaInput = next
-          formulaInput?.addEventListener('input', resizeFormulaInput)
-        }
-        if (next !== null) next.dataset.deepcelFormulaInput = ''
-        if (nextOwner !== null) nextOwner.dataset.deepcelFormulaOwner = ''
-        resizeFormulaInput()
-      }
-
-      const onRibbonChange = (event) => {
-        if (!(event instanceof CustomEvent) || typeof event.detail !== 'string') return
-        if (!RIBBON_TABS.some((tab) => tab.id === event.detail)) return
-        activeRibbon = event.detail
-        syncRibbon()
-      }
-      workbook.addEventListener('deepcel-ribbon-change', onRibbonChange)
-
-      let shellFrame
-      const scheduleShellSync = () => {
-        if (shellFrame !== undefined) cancelAnimationFrame(shellFrame)
-        shellFrame = requestAnimationFrame(() => {
-          shellFrame = undefined
-          concealNativeEntrypoints()
-          syncShell()
-          syncRibbon()
-          syncFormulaInput()
-        })
-      }
-
-      const syncCoordinates = () => {
-        fillColumnCoordinates(columns)
-        fillRowCoordinates(rows)
-        worksheet.resize()
-        scheduleShellSync()
-      }
-
-      const syncLocale = () => {
-        language.textContent = localeStatus()
-        syncCopy()
-        syncRibbon()
-      }
-
-      const syncStatistics = () => {
-        const sources = [...document.querySelectorAll('[data-deepcel-stats-source]')]
-        const text = sources.findLast((source) => source.isConnected)?.textContent?.trim() ?? ''
-        if (statistics.textContent !== text) statistics.textContent = text
-        statistics.toggleAttribute('hidden', text === '')
-      }
-
-      window.addEventListener('resize', syncCoordinates)
-      const shellObserver = new MutationObserver((records) => {
-        const changed = records.some((record) => {
-          if (record.type === 'childList') return true
-          if (!(record.target instanceof HTMLElement)) return false
-          if (record.attributeName === 'data-sidebar-collapsed') return true
-          if (record.attributeName === 'aria-selected'
-            || record.attributeName === 'aria-expanded'
-            || record.attributeName === 'data-phase') return true
-          return record.attributeName === 'style'
-            && record.target === findShellParts()?.frame
-        })
-        if (changed) {
-          scheduleShellSync()
-          requestAnimationFrame(syncStatistics)
-        }
-      })
-      shellObserver.observe(document.body, { attributes: true, childList: true, subtree: true })
-
-      // locale re-render on lang attribute change
-      const langObserver = new MutationObserver(() => {
-        syncLocale()
-        syncStatistics()
-      })
-      langObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] })
-
-      body.append(worksheet.grid, worksheet.selection, workbook, rows, status)
-      syncLocale()
-      syncStatistics()
-      scheduleShellSync()
-      document.title = SKIN_TITLE
-
-      // ------------------------------------------------------------------
-      // teardown (idempotent)
-      // ------------------------------------------------------------------
+      const doc = document
+      const html = doc.documentElement
+      const body = doc.body
+      const t = TEXT[readLang()]
+      let prefs = loadPrefs()
+      let disposed = false
+      const disposers = []
       ctx.onCleanup(() => {
-        window.removeEventListener('resize', syncCoordinates)
-        workbook.removeEventListener('deepcel-ribbon-change', onRibbonChange)
-        shellObserver.disconnect()
-        langObserver.disconnect()
-        if (shellFrame !== undefined) cancelAnimationFrame(shellFrame)
-        for (const button of document.querySelectorAll('[data-deepcel-native-proxy]')) {
-          delete button.dataset.deepcelNativeProxy
-        }
-        for (const composer of document.querySelectorAll('[data-deepcel-merged-input]')) {
-          delete composer.dataset.deepcelMergedInput
-        }
-        for (const source of document.querySelectorAll('[data-deepcel-stats-source]')) {
-          delete source.dataset.deepcelStatsSource
-        }
-        for (const header of document.querySelectorAll('[data-deepcel-header-source]')) {
-          delete header.dataset.deepcelHeaderSource
-        }
-        for (const input of document.querySelectorAll('[data-deepcel-formula-input]')) {
-          delete input.dataset.deepcelFormulaInput
-          delete input.dataset.deepcelFormulaOverflow
-        }
-        for (const owner of document.querySelectorAll('[data-deepcel-formula-owner]')) {
-          delete owner.dataset.deepcelFormulaOwner
-        }
-        for (const source of document.querySelectorAll('[data-deepcel-hero-choice-source]')) {
-          delete source.dataset.deepcelHeroChoiceSource
-        }
-        formulaInput?.removeEventListener('input', resizeFormulaInput)
-        closeChoiceDialog()
-        delete body.dataset.deepcelChrome
-        delete body.dataset.deepcelSidebar
-        delete body.dataset.deepcelModelProbing
-        body.style.removeProperty('--deepcel-sidebar-offset')
-        body.style.removeProperty('--deepcel-formula-height')
-        body.style.removeProperty('--deepcel-ribbon-height')
-        worksheet.dispose()
-        workbook.remove()
-        rows.remove()
-        status.remove()
-        if (document.title === SKIN_TITLE) document.title = originalTitle
+        disposed = true
+        for (const dispose of disposers.splice(0)) dispose()
       })
+
+      const boot = () => {
+        const rootEl = doc.getElementById('root')
+        if (!rootEl?.firstElementChild) return false
+        mount(rootEl)
+        return true
+      }
+      if (!boot()) {
+        /* The skin may be applied before React mounts #root. */
+        let watched = null
+        const wait = new MutationObserver(() => {
+          if (disposed || boot()) {
+            wait.disconnect()
+            return
+          }
+          const current = doc.getElementById('root')
+          if (current && current !== watched) {
+            watched = current
+            wait.observe(current, { childList: true })
+          }
+        })
+        wait.observe(doc.body, { childList: true })
+        disposers.push(() => wait.disconnect())
+      }
+
+      function mount(rootEl) {
+        const state = {
+          tab: TABS.includes(prefs.tab) ? prefs.tab : 'home',
+          sel: { c0: 1, c1: 1, r0: 1, r1: 1 },
+          geo: null,
+          rowOffset: -1,
+          colCount: 0,
+          rowCount: 0,
+          sheetsSig: null,
+          addinsSig: null,
+          title: null,
+          busy: null,
+          formulaH: -1,
+          flowKey: '',
+          flowEl: null,
+          dockSig: null,
+          settle: 0,
+        }
+        const docks = new Map()
+        const raised = new Map()
+        const slots = new Map()
+        const sheetRows = new Map()
+        const vars = new Set()
+        const resizer = new ResizeObserver(schedule)
+
+        /* ---------- lookups (hash-agnostic) ---------- */
+
+        /* The composer input also carries a data-phase attribute, so the
+           conversation root is always reached through its scroll port. */
+        const scrollEl = () => rootEl.querySelector('[data-conversation-scroll]')
+        const convEl = () => scrollEl()?.closest('[data-phase]') ?? null
+        const hero = () => convEl()?.dataset.phase === 'hero'
+        const cardEl = () => rootEl.querySelector('[data-composer-card]')
+        const headerEl = () => convEl()?.querySelector('header') ?? null
+        /* Geometry vars and state markers go on <body>: the skin-center
+           clones bare :root declarations onto body, so anything written on
+           html would be shadowed for every descendant. */
+        const setVar = (name, value) => {
+          if (body.style.getPropertyValue(name) !== value) body.style.setProperty(name, value)
+          vars.add(name)
+        }
+
+        function findHeroTrigger(id) {
+          const row = rootEl.querySelector('[data-phase="hero"] [class*="heroWorkspaceRow"]')
+          if (!row) return null
+          const buttons = [...row.querySelectorAll('button[aria-haspopup="menu"]')]
+          const workspace = buttons.find((button) => button.parentElement === row)
+          return id === 'workspace' ? workspace ?? null : buttons.find((button) => button !== workspace) ?? null
+        }
+
+        const DOCKS = [
+          {
+            id: 'composer', fill: true,
+            find: () => {
+              const card = cardEl()
+              if (!card) return null
+              return hero() ? card.parentElement : card.closest('[data-composer-seat]') ?? card.parentElement
+            },
+          },
+          { id: 'send', find: () => cardEl()?.querySelector('button[class*="primary"]') ?? null },
+          { id: 'add', find: () => cardEl()?.querySelector('[class*="tools"] > button') ?? null },
+          {
+            id: 'mic',
+            find: () => cardEl()?.querySelector('[class*="activity"]')
+              ?? cardEl()?.querySelector('button[aria-label*="语音"], button[aria-label*="voice" i]')?.parentElement ?? null,
+          },
+          { id: 'mode', find: () => cardEl()?.querySelector('[class*="modes"] button') ?? null },
+          { id: 'models', hug: true, find: () => cardEl()?.querySelector('[class*="standardControls"]') ?? null },
+          { id: 'stats', hug: true, find: () => cardEl()?.parentElement?.querySelector('[data-composer-dock]') ?? null },
+          { id: 'util', hug: true, find: () => headerEl()?.querySelector('[class*="headerUtilities"]') ?? null },
+          { id: 'corner', hug: true, find: () => headerEl()?.querySelector('[class*="headerCorner"]') ?? null },
+          { id: 'views', hug: true, find: () => headerEl()?.querySelector('[class*="viewTabs"]')?.parentElement ?? null },
+          { id: 'workspace', hug: true, find: () => findHeroTrigger('workspace') },
+          { id: 'preset', hug: true, find: () => findHeroTrigger('preset') },
+        ]
+        const DOCK_PROPS = ['position', 'z-index', 'margin', 'top', 'left', 'right', 'bottom', 'width', 'min-width', 'max-width']
+
+        const native = {
+          newSession: () => rootEl.querySelector('[data-dsh-part="new-session"], button[aria-label="新建会话"], button[aria-label="New session"]')?.click(),
+          find: () => rootEl.querySelector('button[aria-label="搜索会话"], button[aria-label="Search sessions"]')?.click(),
+          sidebar: () => rootEl.querySelector('[data-sidebar-toggle], button[aria-label="展开侧边栏"], button[aria-label="收起侧边栏"]')?.click(),
+        }
+
+        /* ---------- chrome ---------- */
+
+        const slot = (id, cls = '') => {
+          const node = h('div', { class: `xl-slot ${cls}`, 'data-xl-slot': id })
+          slots.set(id, node)
+          return node
+        }
+        const bigButton = ({ glyph, glyphHtml, label, hint, act, value }) => h('button', {
+          type: 'button', class: 'xl-big', title: hint ?? label, 'aria-label': hint ?? label, 'data-act': act, 'data-value': value,
+        }, h('span', { class: 'xl-big-ico' }, glyphHtml ? h('span', { class: 'xl-glyph', html: glyphHtml }) : icon(glyph, 22)), h('span', { class: 'xl-big-lbl' }, label))
+        const smallButton = ({ glyph, label, hint, act, value, on }) => h('button', {
+          type: 'button', class: `xl-small${on ? ' is-on' : ''}`, title: hint ?? label, 'aria-label': hint ?? label,
+          'data-act': act, 'data-value': value, 'aria-pressed': on === undefined ? undefined : String(on),
+        }, on ? icon('check', 14) : glyph ? icon(glyph) : null, h('span', { class: 'xl-small-lbl' }, label))
+        const group = (caption, ...rest) => {
+          const extra = typeof rest[rest.length - 1] === 'string' ? rest.pop() : ''
+          return h('div', { class: `xl-group${extra}` }, h('div', { class: 'xl-group-body' }, ...rest), h('div', { class: 'xl-caption' }, caption))
+        }
+        const navButton = (act, glyph, hint, cls = '') => h('button', { type: 'button', class: `xl-nav ${cls}`, 'data-act': act, title: hint, 'aria-label': hint }, icon(glyph, 14))
+
+        const docTitle = h('span', { class: 'xl-docname', 'data-xl-doctitle': '' }, t.workbook)
+        const tabButtons = TABS.map((id) => h('button', {
+          type: 'button', class: `xl-tab${id === 'file' ? ' xl-tab-file' : ''}`, role: 'tab', 'data-xl-tab': id, 'data-act': 'tab',
+        }, t.tabs[id]))
+        const tabGroups = h('div', { class: 'xl-groups', 'data-xl-tabgroups': '' })
+        const ribbonToggle = h('button', { type: 'button', class: 'xl-ribbon-toggle', 'data-act': 'ribbon', title: t.collapse, 'aria-label': t.collapse }, icon('chevronUp', 14))
+        const bookGroup = h('div', { class: 'xl-group', 'data-xl-group': 'book' }, h('div', { class: 'xl-group-body' }, slot('workspace'), slot('preset')), h('div', { class: 'xl-caption' }, t.groups.book))
+        const nameText = h('span', { 'data-xl-name': '' }, 'A1')
+        const statusText = h('span', { 'data-xl-status': '' }, t.ready)
+        const sheetList = h('div', { class: 'xl-sheetlist', 'data-xl-sheetlist': '', role: 'tablist', 'aria-label': t.sheets })
+        const zoomValue = h('button', { type: 'button', class: 'xl-zoom-value', 'data-act': 'zoom-reset', title: t.zoomReset }, '100%')
+        const zoomLabel = () => `${Math.round(prefs.zoom * 100)}%`
+
+        const rows = h('div', { class: 'xl-rows' })
+        const el = {
+          top: h('div', { class: 'xl-top', 'data-xl-chrome': 'top' },
+            h('div', { class: 'xl-titlebar' },
+              h('div', { class: 'xl-appmark', 'aria-hidden': 'true' }, 'X'),
+              h('div', { class: 'xl-doctitle' }, docTitle, h('span', { class: 'xl-docapp' }, ` - ${t.app}`)),
+              h('button', { type: 'button', class: 'xl-titlesearch', 'data-act': 'find', title: t.findHint }, icon('search', 14), h('span', {}, t.search)),
+              slot('util'), slot('corner')),
+            h('div', { class: 'xl-tabs', role: 'tablist' }, tabButtons, ribbonToggle),
+            h('div', { class: 'xl-ribbon', 'data-xl-ribbon': '' }, tabGroups,
+              h('div', { class: 'xl-groups xl-groups-fixed' }, bookGroup,
+                group(t.groups.mode, slot('mode')),
+                group(t.groups.model, slot('models'), ' xl-group-model'))),
+            h('div', { class: 'xl-formula' },
+              h('div', { class: 'xl-namebox', title: t.nameBox }, nameText, icon('chevronDown', 12)),
+              h('span', { class: 'xl-fx' }, 'fx'),
+              h('div', { class: 'xl-slot xl-slot-composer', 'data-xl-slot': 'composer' },
+                h('span', { class: 'xl-formula-empty' }, t.noEditor)),
+              h('div', { class: 'xl-formula-tools' }, slot('add'), slot('mic'), slot('send')))),
+          colhead: h('div', { class: 'xl-colhead', 'data-xl-chrome': 'colhead' }),
+          rowhead: h('div', { class: 'xl-rowhead', 'data-xl-chrome': 'rowhead' }, rows),
+          rows,
+          selection: h('div', { class: 'xl-selection', 'data-xl-chrome': 'selection' }),
+          bottom: h('div', { class: 'xl-bottom', 'data-xl-chrome': 'bottom' },
+            h('div', { class: 'xl-sheettabs' },
+              navButton('sheet-first', 'first', t.first), navButton('sheet-prev', 'prev', t.prev),
+              navButton('sheet-next', 'next', t.next), navButton('sheet-last', 'last', t.last),
+              navButton('new', 'plus', t.add, 'xl-nav-new'),
+              sheetList,
+              h('div', { class: 'xl-hscroll', 'aria-hidden': 'true' }, h('div', { class: 'xl-hthumb' }))),
+            h('div', { class: 'xl-statusbar' },
+              h('div', { class: 'xl-status' }, statusText),
+              slot('stats', 'xl-slot-stats'),
+              h('div', { class: 'xl-status-spacer' }),
+              slot('views', 'xl-slot-views'),
+              h('div', { class: 'xl-zoom', role: 'group', 'aria-label': t.zoomLabel },
+                navButton('zoom-out', 'zoomOut', t.zoomOut),
+                h('div', { class: 'xl-zoombar', 'aria-hidden': 'true' }, h('div', { class: 'xl-zoomthumb' })),
+                navButton('zoom-in', 'zoomIn', t.zoomIn),
+                zoomValue))),
+        }
+        slots.set('composer', el.top.querySelector('[data-xl-slot="composer"]'))
+
+        const topLayer = ctx.layers?.top
+        const bottomLayer = ctx.layers?.bottom
+        const ownLayers = []
+        const layerFor = (layer) => {
+          if (layer) {
+            layer.style.setProperty('z-index', CHROME_Z, 'important')
+            layer.style.setProperty('overflow', 'visible', 'important')
+            disposers.push(() => {
+              layer.style.removeProperty('z-index')
+              layer.style.removeProperty('overflow')
+            })
+            return layer
+          }
+          const node = h('div', { 'data-xl-host': '' })
+          doc.body.append(node)
+          ownLayers.push(node)
+          return node
+        }
+        layerFor(topLayer).append(el.top)
+        layerFor(bottomLayer).append(el.bottom)
+        /* Headings and the selection frame overlap the app itself, and on the
+           hero page the whole conversation root has to sit above the chrome
+           (see ensureAboveChrome), so they get a layer of their own. */
+        const headings = h('div', { 'data-xl-host': 'headings' })
+        doc.body.append(headings)
+        ownLayers.push(headings)
+        headings.append(el.selection, el.colhead, el.rowhead)
+        disposers.push(() => {
+          for (const node of ownLayers) node.remove()
+          for (const node of Object.values(el)) node.remove()
+        })
+
+        /* ---------- ribbon tabs ---------- */
+
+        const fileGroups = () => [
+          group(t.groups.file,
+            bigButton({ glyph: 'plus', label: t.newSession, hint: t.newSessionHint, act: 'new' }),
+            bigButton({ glyph: 'search', label: t.find, hint: t.findHint, act: 'find' }),
+            bigButton({ glyph: 'panelLeft', label: t.sidebar, hint: t.sidebarHint, act: 'sidebar' })),
+        ]
+        const homeGroups = () => [
+          group(t.groups.clipboard, bigButton({ glyph: 'paste', label: t.paste, hint: t.pasteHint, act: 'paste' })),
+          group(t.groups.fontSize,
+            smallButton({ glyph: 'zoomOut', label: 'A', hint: t.shrink, act: 'zoom-out' }),
+            smallButton({ glyph: 'zoomIn', label: 'A', hint: t.grow, act: 'zoom-in' }),
+            smallButton({ label: `${Math.round(prefs.zoom * 100)}%`, hint: t.zoomReset, act: 'zoom-reset' })),
+          group(t.groups.layout, ...['narrow', 'standard', 'wide'].map((width) => smallButton({ label: t[width], act: 'layout', value: width, on: prefs.width === width }))),
+          group(t.groups.cells, bigButton({ glyph: 'plus', label: t.newSession, hint: t.newSessionHint, act: 'new' })),
+          group(t.groups.editing, bigButton({ glyph: 'search', label: t.find, hint: t.findHint, act: 'find' })),
+        ]
+        const viewGroups = () => [
+          group(t.groups.show,
+            smallButton({ glyph: 'grid', label: t.gridlines, act: 'toggle', value: 'gridlines', on: prefs.gridlines }),
+            smallButton({ glyph: 'headings', label: t.headings, act: 'toggle', value: 'headings', on: prefs.headings }),
+            smallButton({ glyph: 'formula', label: t.formulaBar, act: 'toggle', value: 'formulaBar', on: prefs.formulaBar }), ' xl-group-list'),
+          group(t.groups.window,
+            smallButton({ glyph: 'chevronUp', label: prefs.ribbonCollapsed ? t.expand : t.collapse, act: 'toggle', value: 'ribbonCollapsed', on: prefs.ribbonCollapsed }),
+            smallButton({ glyph: 'panelLeft', label: t.sidebar, hint: t.sidebarHint, act: 'sidebar' }), ' xl-group-list'),
+        ]
+        const addinGroups = () => {
+          const addins = [...rootEl.querySelectorAll('[data-dsh-imagegen-panel-list] button[class*="panelRow"]')]
+          return [group(t.groups.addins, ...addins.map((row, index) => bigButton({
+            glyphHtml: row.querySelector('svg')?.outerHTML ?? '',
+            label: row.getAttribute('aria-label') || row.textContent.trim() || t.tabs.addins,
+            act: 'addin',
+            value: String(index),
+          })))]
+        }
+        const GROUPS = { file: fileGroups, home: homeGroups, view: viewGroups, addins: addinGroups }
+
+        function renderTab() {
+          const percent = tabGroups.querySelector('[data-act="zoom-reset"]')
+          if (percent) percent.replaceChildren(document.createTextNode(zoomLabel()))
+          for (const button of tabButtons) button.setAttribute('aria-selected', String(button.dataset.xlTab === state.tab))
+          tabGroups.replaceChildren(...(GROUPS[state.tab] ?? homeGroups)())
+          ribbonToggle.title = prefs.ribbonCollapsed ? t.expand : t.collapse
+          ribbonToggle.setAttribute('aria-label', ribbonToggle.title)
+        }
+
+        function applyPrefs() {
+          body.dataset.xlGrid = prefs.gridlines ? 'on' : 'off'
+          body.dataset.xlHeadings = prefs.headings ? 'on' : 'off'
+          body.dataset.xlFormula = prefs.formulaBar ? 'on' : 'off'
+          body.dataset.xlRibbon = prefs.ribbonCollapsed ? 'collapsed' : 'expanded'
+          setVar('--xl-zoom', String(prefs.zoom))
+          setVar('--xl-zoom-pos', `${((prefs.zoom - ZOOM_MIN) / (ZOOM_MAX - ZOOM_MIN)) * 100}%`)
+          zoomValue.textContent = zoomLabel()
+        }
+
+        function setPref(key, value) {
+          prefs = { ...prefs, [key]: value }
+          savePrefs(prefs)
+          applyPrefs()
+          renderTab()
+          schedule()
+        }
+
+        /* ---------- events ---------- */
+
+        const onClick = (event) => {
+          const target = event.target instanceof Element ? event.target.closest('[data-act]') : null
+          if (!target || !(el.top.contains(target) || el.bottom.contains(target))) return
+          const { act, value } = target.dataset
+          switch (act) {
+            case 'tab':
+              state.tab = target.dataset.xlTab
+              prefs = { ...prefs, tab: state.tab }
+              savePrefs(prefs)
+              renderTab()
+              schedule()
+              break
+            case 'new': native.newSession(); break
+            case 'find': native.find(); break
+            case 'sidebar': native.sidebar(); break
+            case 'paste': pasteIntoComposer(); break
+            case 'layout': setPref('width', value); break
+            case 'toggle': setPref(value, !prefs[value]); break
+            case 'ribbon': setPref('ribbonCollapsed', !prefs.ribbonCollapsed); break
+            case 'zoom-in': setPref('zoom', clamp(Math.round((prefs.zoom + ZOOM_STEP) * 10) / 10, ZOOM_MIN, ZOOM_MAX)); break
+            case 'zoom-out': setPref('zoom', clamp(Math.round((prefs.zoom - ZOOM_STEP) * 10) / 10, ZOOM_MIN, ZOOM_MAX)); break
+            case 'zoom-reset': setPref('zoom', 1); break
+            case 'sheet-first': sheetList.scrollLeft = 0; break
+            case 'sheet-last': sheetList.scrollLeft = sheetList.scrollWidth; break
+            case 'sheet-prev': sheetList.scrollBy({ left: -180, behavior: 'smooth' }); break
+            case 'sheet-next': sheetList.scrollBy({ left: 180, behavior: 'smooth' }); break
+            case 'sheet': sheetRows.get(target.dataset.key)?.click(); break
+            case 'addin': rootEl.querySelectorAll('[data-dsh-imagegen-panel-list] button[class*="panelRow"]')[Number(value)]?.click(); break
+            default: break
+          }
+        }
+        const onContext = (event) => {
+          const tab = event.target instanceof Element ? event.target.closest('[data-act="sheet"]') : null
+          const row = tab ? sheetRows.get(tab.dataset.key) : undefined
+          if (!row) return
+          event.preventDefault()
+          row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: event.clientX, clientY: event.clientY }))
+        }
+
+        async function pasteIntoComposer() {
+          const editor = rootEl.querySelector('[data-composer-input]')
+          if (!editor) return
+          editor.focus()
+          try {
+            const text = await navigator.clipboard.readText()
+            if (text) document.execCommand('insertText', false, text)
+          } catch {
+            /* clipboard permission denied: the focused editor still takes Ctrl+V */
+          }
+        }
+
+        /* Clicking the sheet selects the cell (or the block of cells a message
+           occupies) and feeds the name box, like Excel's own selection. */
+        const INTERACTIVE = ['a', 'button', 'input', 'textarea', 'select', 'summary', '[contenteditable="true"]', '[role="button"]', '[role="tab"]',
+          '[role="menuitem"]', '[role="link"]', '[role="checkbox"]', '[role="radio"]', '[role="textbox"]', '[role="switch"]', 'pre', 'table', 'svg'].join(',')
+        const onSheetClick = (event) => {
+          if (event.button !== 0 || !(event.target instanceof Element) || !state.geo) return
+          const port = scrollEl()
+          if (!port || !port.contains(event.target) || event.target.closest('[data-composer-seat]')) return
+          const block = event.target.closest('[data-chat-flow-kind]')
+          if (event.target.closest(INTERACTIVE) || (block && event.target.closest('[class*="actions"], [class*="toolbar"], [class*="collapse"]'))) return
+          const selection = window.getSelection?.()
+          if (selection && !selection.isCollapsed) return
+          const geo = state.geo
+          if (block) {
+            const box = block.getBoundingClientRect()
+            select({
+              c0: Math.max(1, Math.round((box.left - geo.left) / COL_W) + 1),
+              c1: Math.max(1, Math.round((box.right - geo.left) / COL_W)),
+              r0: Math.max(1, Math.round((box.top - geo.top + geo.scrollTop) / ROW_H) + 1),
+              r1: Math.max(1, Math.round((box.bottom - geo.top + geo.scrollTop) / ROW_H)),
+            })
+            return
+          }
+          const col = clamp(Math.floor((event.clientX - geo.left) / COL_W) + 1, 1, 16384)
+          const row = Math.max(1, Math.floor((event.clientY - geo.top + geo.scrollTop) / ROW_H) + 1)
+          select({ c0: col, c1: col, r0: row, r1: row })
+        }
+
+        function select(range) {
+          state.sel = range
+          syncSelection(true)
+        }
+
+        /* ---------- layout ---------- */
+
+        function undock(node) {
+          for (const prop of DOCK_PROPS) node.style.removeProperty(prop)
+          node.removeAttribute('data-xl-dock')
+          node.removeAttribute('data-xl-parked')
+        }
+
+        function ensureAboveChrome(node) {
+          node.style.setProperty('z-index', DOCK_Z, 'important')
+          let owner = null
+          for (let cur = node.parentElement; cur && cur !== rootEl && cur !== doc.body; cur = cur.parentElement) {
+            if (makesStackingContext(cur)) owner = cur
+          }
+          if (!owner) return
+          const current = getComputedStyle(owner).zIndex
+          if (current !== 'auto' && Number(current) >= Number(DOCK_Z)) return
+          if (!raised.has(owner)) {
+            raised.set(owner, { position: owner.style.getPropertyValue('position'), z: owner.style.getPropertyValue('z-index') })
+          }
+          if (getComputedStyle(owner).position === 'static') owner.style.setProperty('position', 'relative', 'important')
+          owner.style.setProperty('z-index', DOCK_Z, 'important')
+        }
+
+        function resolveDocks() {
+          for (const def of DOCKS) {
+            const node = def.find()
+            let dock = docks.get(def.id)
+            if (dock && dock.node !== node) {
+              undock(dock.node)
+              if (def.id === 'composer') resizer.unobserve(dock.node)
+              docks.delete(def.id)
+              dock = undefined
+            }
+            if (node && !dock) {
+              docks.set(def.id, { ...def, node, parked: false })
+              node.setAttribute('data-xl-dock', def.id)
+              ensureAboveChrome(node)
+              if (def.id === 'composer') resizer.observe(node)
+            }
+          }
+          bookGroup.hidden = !(docks.has('workspace') || docks.has('preset'))
+        }
+
+        /* An ancestor with a transform, a filter, will-change:transform or
+           paint/layout containment becomes the containing block of its
+           position:fixed descendants: left/top then refer to that ancestor's
+           padding box instead of the viewport. The app sets will-change:
+           transform on the composer seat, so every control docked out of the
+           composer is placed relative to the seat. (container-type is left out
+           on purpose: browsers do not treat query containers that way.) */
+        function fixedContainingBlock(node) {
+          for (let cur = node.parentElement; cur && cur !== doc.body && cur !== rootEl; cur = cur.parentElement) {
+            const style = getComputedStyle(cur)
+            if (style.transform !== 'none' || style.perspective !== 'none' || style.filter !== 'none' || style.backdropFilter !== 'none'
+              || /(transform|perspective|filter)/.test(style.willChange) || /(layout|paint|strict|content)/.test(style.contain)) {
+              return cur
+            }
+          }
+          return null
+        }
+
+        function blockOrigin(dock) {
+          if (dock.cb === undefined) dock.cb = fixedContainingBlock(dock.node)
+          const block = dock.cb?.isConnected ? dock.cb : null
+          if (!block) {
+            dock.cb = null
+            return null
+          }
+          const rect = block.getBoundingClientRect()
+          const style = getComputedStyle(block)
+          return { x: rect.left + parseFloat(style.borderLeftWidth), y: rect.top + parseFloat(style.borderTopWidth) }
+        }
+
+        function place(dock, box) {
+          const size = dock.node.getBoundingClientRect()
+          const left = box.left + (dock.fill ? 0 : Math.round((box.width - size.width) / 2))
+          const top = box.top + (dock.fill ? 0 : Math.round((box.height - size.height) / 2))
+          const origin = blockOrigin(dock)
+          dock.node.style.setProperty('left', `${left - (origin?.x ?? 0)}px`, 'important')
+          dock.node.style.setProperty('top', `${top - (origin?.y ?? 0)}px`, 'important')
+          const placed = dock.node.getBoundingClientRect()
+          /* The origin was stale (ancestor gained or lost containment):
+             measure once more instead of leaving the control displaced. */
+          if (Math.abs(placed.left - left) > 1 || Math.abs(placed.top - top) > 1) {
+            dock.cb = undefined
+            const retry = blockOrigin(dock)
+            dock.node.style.setProperty('left', `${left - (retry?.x ?? 0)}px`, 'important')
+            dock.node.style.setProperty('top', `${top - (retry?.y ?? 0)}px`, 'important')
+          }
+          return `${left},${top}`
+        }
+
+        function placeDocks() {
+          const plan = []
+          for (const [id, dock] of docks) {
+            const slotEl = slots.get(id)
+            if (!slotEl || !slotEl.isConnected || slotEl.getClientRects().length === 0) {
+              /* No room in the chrome: let the control flow back where React
+                 put it instead of hiding a function the user may need. */
+              if (!dock.parked) {
+                for (const prop of DOCK_PROPS) dock.node.style.removeProperty(prop)
+                dock.parked = true
+              }
+              dock.node.setAttribute('data-xl-parked', '')
+              continue
+            }
+            dock.parked = false
+            dock.node.removeAttribute('data-xl-parked')
+            const { node } = dock
+            const style = node.style
+            style.setProperty('position', 'fixed', 'important')
+            style.setProperty('z-index', DOCK_Z, 'important')
+            style.setProperty('margin', '0', 'important')
+            style.setProperty('right', 'auto', 'important')
+            style.setProperty('bottom', 'auto', 'important')
+            style.setProperty('top', '0px', 'important')
+            style.setProperty('left', '0px', 'important')
+            /* fill: stretch over the slot. hug: keep the control on one line at
+               its intrinsic width. Otherwise leave the native width alone. */
+            if (dock.fill) style.setProperty('width', `${slotEl.getBoundingClientRect().width}px`, 'important')
+            else if (dock.hug) style.setProperty('width', 'max-content', 'important')
+            else style.removeProperty('width')
+            if (!dock.fill) slotEl.style.width = `${Math.ceil(node.getBoundingClientRect().width)}px`
+            plan.push([dock, slotEl])
+          }
+          const placed = []
+          for (const [dock, slotEl] of plan) placed.push(place(dock, slotEl.getBoundingClientRect()))
+          el.top.classList.toggle('no-composer', !docks.get('composer') || docks.get('composer').parked)
+          /* Slot widths and the formula height reshape the chrome itself, so
+             report whether this pass moved anything: the caller then runs one
+             more pass and stops once the coordinates stop changing. */
+          const signature = `${el.top.getBoundingClientRect().height}x${el.bottom.getBoundingClientRect().height}|${placed.join(';')}|${[...docks.values()].map((dock) => `${dock.id}${dock.parked ? 'p' : ''}`).join(',')}`
+          const moved = signature !== state.dockSig
+          state.dockSig = signature
+          return moved
+        }
+
+        function syncShell() {
+          const frame = rootEl.querySelector('[data-dsh-frame]')
+          const center = rootEl.querySelector('[data-pane="conversation"]')
+          const bottomRow = rootEl.querySelector('[data-shell-bottom]')
+          if (!frame || !center) return false
+          const topH = el.top.getBoundingClientRect().height
+          const bottomH = el.bottom.getBoundingClientRect().height
+          const lift = bottomRow ? bottomRow.getBoundingClientRect().height : 0
+          const box = center.getBoundingClientRect()
+          setVar('--xl-frame-top', `${Math.round(topH)}px`)
+          setVar('--xl-frame-bottom', `${Math.round(bottomH + lift)}px`)
+          setVar('--xl-sheet-left', `${Math.round(box.left)}px`)
+          setVar('--xl-sheet-right', `${Math.round(html.clientWidth - box.right)}px`)
+          setVar('--xl-lift', `${Math.round(lift)}px`)
+          return true
+        }
+
+        function syncSheet() {
+          const port = scrollEl()
+          const portBox = port?.getBoundingClientRect()
+          const frameTop = parseFloat(body.style.getPropertyValue('--xl-frame-top')) || 0
+          const frameBottom = parseFloat(body.style.getPropertyValue('--xl-frame-bottom')) || 0
+          const sheetLeft = parseFloat(body.style.getPropertyValue('--xl-sheet-left')) || 0
+          const sheetRight = parseFloat(body.style.getPropertyValue('--xl-sheet-right')) || 0
+          const offset = prefs.headings ? ROW_HEAD_W : 0
+          const top = frameTop + (prefs.headings ? COL_HEAD_H : 0)
+          state.geo = {
+            left: portBox ? portBox.left : sheetLeft + offset,
+            top: portBox ? portBox.top : top,
+            scrollTop: port?.scrollTop ?? 0,
+          }
+          const cols = Math.max(1, Math.ceil((html.clientWidth - sheetLeft - sheetRight - offset) / COL_W) + 1)
+          if (cols !== state.colCount) {
+            state.colCount = cols
+            el.colhead.replaceChildren(...Array.from({ length: cols }, (_, index) => h('span', { class: 'xl-col', 'data-col': index + 1 }, columnLabel(index))))
+          }
+          const rows = Math.max(1, Math.ceil((html.clientHeight - top - frameBottom) / ROW_H) + 2)
+          if (rows !== state.rowCount) {
+            state.rowCount = rows
+            state.rowOffset = -1
+            el.rows.replaceChildren(...Array.from({ length: rows }, (_, index) => h('span', { class: 'xl-row' })))
+          }
+          syncRowLabels()
+        }
+
+        function syncRowLabels() {
+          const offset = Math.floor((state.geo?.scrollTop ?? 0) / ROW_H)
+          if (offset === state.rowOffset) return
+          state.rowOffset = offset
+          const labels = el.rows.children
+          for (let index = 0; index < labels.length; index += 1) labels[index].textContent = String(offset + index + 1)
+        }
+
+        function syncGrid() {
+          const port = scrollEl()
+          if (!port) return
+          setVar('--xl-phase', `${-(((port.scrollTop % ROW_H) + ROW_H) % ROW_H)}px`)
+        }
+
+        /* Message blocks snap to whole columns so they read as merged cells. */
+        function syncFlow() {
+          const flow = rootEl.querySelector('[data-chat-flow]')
+          if (!flow?.parentElement) return
+          const parent = flow.parentElement
+          const cols = LAYOUT_COLS[prefs.width] ?? LAYOUT_COLS.standard
+          const key = `${parent.clientWidth}|${cols}|${prefs.zoom}`
+          if (key === state.flowKey && state.flowEl === flow) return
+          state.flowKey = key
+          state.flowEl = flow
+          for (const prop of ['width', 'max-width', 'margin-left', 'margin-right']) flow.style.removeProperty(prop)
+          const parentStyle = getComputedStyle(parent)
+          const origin = parent.getBoundingClientRect().left + parseFloat(parentStyle.paddingLeft)
+          const available = parent.clientWidth - parseFloat(parentStyle.paddingLeft) - parseFloat(parentStyle.paddingRight)
+          const fit = Math.min(cols, Math.floor(available / COL_W))
+          if (fit < 4) return
+          const natural = flow.getBoundingClientRect().left
+          const target = state.geo ? state.geo.left + Math.round((natural - state.geo.left) / COL_W) * COL_W : natural
+          flow.style.setProperty('width', `${(fit * COL_W) / prefs.zoom}px`, 'important')
+          flow.style.setProperty('max-width', 'none', 'important')
+          flow.style.setProperty('margin-left', `${Math.max(0, (target - origin) / prefs.zoom)}px`, 'important')
+          flow.style.setProperty('margin-right', '0', 'important')
+        }
+
+        function syncComposerHeight() {
+          const slotEl = slots.get('composer')
+          const card = cardEl()
+          if (!slotEl || !slotEl.getClientRects().length) {
+            if (state.formulaH !== -1) {
+              state.formulaH = -1
+              body.style.removeProperty('--xl-composer-h')
+              vars.delete('--xl-composer-h')
+            }
+            return false
+          }
+          const height = card ? Math.ceil(card.getBoundingClientRect().height) + 12 : 34
+          if (height === state.formulaH) return false
+          state.formulaH = height
+          setVar('--xl-composer-h', `${height}px`)
+          return true
+        }
+
+        function readSheets() {
+          const selected = rootEl.querySelector('[role="tree"] [class*="sessionRow"][aria-selected="true"]')
+          const section = selected?.closest('[class*="groupSection"]')
+          if (!selected || !section) return null
+          return [...section.querySelectorAll('[class*="sessionRow"]')].map((row) => ({
+            key: row.dataset.rowKey || '',
+            row,
+            title: row.querySelector('[class*="title"]')?.textContent.trim() || t.workbook,
+            selected: row === selected,
+          }))
+        }
+
+        function syncSheets() {
+          const sheets = readSheets()
+          const signature = sheets ? sheets.map((sheet) => `${sheet.key}:${sheet.selected ? 1 : 0}:${sheet.title}`).join('|') : ''
+          if (signature === state.sheetsSig) return
+          state.sheetsSig = signature
+          sheetRows.clear()
+          if (!sheets) {
+            sheetList.replaceChildren()
+            return
+          }
+          sheetList.replaceChildren(...sheets.map((sheet) => {
+            sheetRows.set(sheet.key, sheet.row)
+            return h('button', {
+              type: 'button', class: `xl-sheet${sheet.selected ? ' is-active' : ''}`, role: 'tab', 'data-act': 'sheet',
+              'data-key': sheet.key, 'aria-selected': String(sheet.selected), title: sheet.title,
+            }, h('span', { class: 'xl-sheet-name' }, sheet.title))
+          }))
+          sheetList.querySelector('.is-active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+          syncHscroll()
+        }
+
+        /* The stub next to the sheet tabs mirrors the tab strip overflow. */
+        function syncHscroll() {
+          const thumb = el.bottom.querySelector('.xl-hthumb')
+          const range = sheetList.scrollWidth - sheetList.clientWidth
+          if (range <= 0) {
+            thumb.style.width = '100%'
+            thumb.style.left = '0%'
+            return
+          }
+          const width = Math.max(12, (sheetList.clientWidth / sheetList.scrollWidth) * 100)
+          thumb.style.width = `${width}%`
+          thumb.style.left = `${(sheetList.scrollLeft / range) * (100 - width)}%`
+        }
+
+        function syncTitle() {
+          const title = hero()
+            ? t.workbook
+            : headerEl()?.querySelector('nav [class*="crumbCurrent"]')?.textContent.trim() || t.workbook
+          if (title === state.title) return
+          state.title = title
+          docTitle.textContent = title
+          docTitle.title = title
+        }
+
+        function syncStatus() {
+          const busy = Boolean(cardEl()?.querySelector('button[aria-label*="停止"], button[aria-label*="Stop"]'))
+          if (busy === state.busy) return
+          state.busy = busy
+          statusText.textContent = busy ? t.busy : t.ready
+        }
+
+        function syncAddins() {
+          if (state.tab !== 'addins') return
+          const signature = [...rootEl.querySelectorAll('[data-dsh-imagegen-panel-list] button[class*="panelRow"]')].map((row) => row.getAttribute('aria-label')).join('|')
+          if (signature === state.addinsSig) return
+          state.addinsSig = signature
+          renderTab()
+        }
+
+        function syncSelection(force = false) {
+          const { sel, geo } = state
+          if (!geo) return
+          const name = sel.c0 === sel.c1 && sel.r0 === sel.r1
+            ? `${columnLabel(sel.c0 - 1)}${sel.r0}`
+            : `${columnLabel(sel.c0 - 1)}${sel.r0}:${columnLabel(sel.c1 - 1)}${sel.r1}`
+          if (nameText.textContent !== name) nameText.textContent = name
+          const style = el.selection.style
+          style.left = `${geo.left + (sel.c0 - 1) * COL_W}px`
+          style.top = `${geo.top + (sel.r0 - 1) * ROW_H - geo.scrollTop}px`
+          style.width = `${(sel.c1 - sel.c0 + 1) * COL_W}px`
+          style.height = `${(sel.r1 - sel.r0 + 1) * ROW_H}px`
+          if (force) {
+            const cols = el.colhead.children
+            for (let index = 0; index < cols.length; index += 1) cols[index].classList.toggle('is-active', index + 1 >= sel.c0 && index + 1 <= sel.c1)
+          }
+          const rows = el.rows.children
+          for (let index = 0; index < rows.length; index += 1) {
+            const rowNumber = state.rowOffset + index + 1
+            rows[index].classList.toggle('is-active', rowNumber >= sel.r0 && rowNumber <= sel.r1)
+          }
+        }
+
+        /* Coalesce into one pass per frame, but never depend on rAF alone: a
+           hidden document (background tab, minimized window) does not get
+           animation frames, and the chrome must still dock on first paint. */
+        let scheduled = false
+        let frame = 0
+        let timer = 0
+        function schedule() {
+          if (scheduled || disposed) return
+          scheduled = true
+          frame = requestAnimationFrame(run)
+          timer = setTimeout(run, 120)
+        }
+        function run() {
+          if (!scheduled) return
+          cancelAnimationFrame(frame)
+          clearTimeout(timer)
+          layout()
+        }
+        function layout() {
+          scheduled = false
+          if (disposed || !rootEl.isConnected) return
+          try {
+            resolveDocks()
+            if (!syncShell()) return
+            syncSheet()
+            syncGrid()
+            syncFlow()
+            let moved = placeDocks()
+            if (syncComposerHeight() && syncShell()) {
+              syncSheet()
+              moved = placeDocks() || moved
+            }
+            syncSheets()
+            syncTitle()
+            syncStatus()
+            syncAddins()
+            syncSelection()
+            if (moved) {
+              state.settle = (state.settle ?? 0) + 1
+              if (state.settle <= 6) schedule()
+            } else {
+              state.settle = 0
+            }
+          } catch (error) {
+            console.error('[deepcel] layout failed', error)
+          }
+        }
+        function schedule() {
+          if (scheduled || disposed) return
+          scheduled = true
+          requestAnimationFrame(layout)
+        }
+
+        /* ---------- wire up ---------- */
+
+        body.setAttribute('data-xl-workbook', '')
+        applyPrefs()
+        renderTab()
+        el.top.addEventListener('click', onClick)
+        el.bottom.addEventListener('click', onClick)
+        sheetList.addEventListener('contextmenu', onContext)
+        sheetList.addEventListener('scroll', syncHscroll, { passive: true })
+        rootEl.addEventListener('click', onSheetClick)
+        rootEl.addEventListener('scroll', (event) => {
+          if (event.target === scrollEl()) schedule()
+        }, { capture: true, passive: true })
+        window.addEventListener('resize', schedule)
+        const observer = new MutationObserver(schedule)
+        observer.observe(rootEl, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['aria-selected', 'data-phase', 'data-row-key', 'hidden'] })
+        for (const node of [el.top, el.bottom, ...rootEl.querySelectorAll('[data-dsh-frame], [data-pane="conversation"], [data-conversation-scroll], [data-shell-bottom]')]) resizer.observe(node)
+        disposers.push(() => {
+          observer.disconnect()
+          resizer.disconnect()
+          cancelAnimationFrame(frame)
+          clearTimeout(timer)
+          window.removeEventListener('resize', schedule)
+          el.top.removeEventListener('click', onClick)
+          el.bottom.removeEventListener('click', onClick)
+          sheetList.removeEventListener('contextmenu', onContext)
+          sheetList.removeEventListener('scroll', syncHscroll)
+          rootEl.removeEventListener('click', onSheetClick)
+          for (const dock of docks.values()) undock(dock.node)
+          for (const [owner, saved] of raised) {
+            if (saved.position) owner.style.setProperty('position', saved.position)
+            else owner.style.removeProperty('position')
+            if (saved.z) owner.style.setProperty('z-index', saved.z)
+            else owner.style.removeProperty('z-index')
+          }
+          if (state.flowEl) for (const prop of ['width', 'max-width', 'margin-left', 'margin-right']) state.flowEl.style.removeProperty(prop)
+          for (const slotEl of slots.values()) slotEl.style.removeProperty('width')
+          for (const name of vars) body.style.removeProperty(name)
+          for (const name of ['data-xl-workbook', 'data-xl-grid', 'data-xl-headings', 'data-xl-formula', 'data-xl-ribbon']) body.removeAttribute(name)
+        })
+        /* Diagnostics handle for the console: inspect state, force a layout
+           pass, or tear the skin down (what the skin-center does on switch). */
+        const cleanup = () => {
+          for (const dispose of disposers.splice(0)) dispose()
+        }
+        window.__deepcelWorkbook = { state, docks, slots, layout, schedule, dispose: cleanup, version: 2 }
+        disposers.push(() => {
+          if (window.__deepcelWorkbook?.layout === layout) delete window.__deepcelWorkbook
+        })
+        schedule()
+      }
     },
   }
 }

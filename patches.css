@@ -1,1028 +1,212 @@
-button.quickCell:hover,
-button.quickCell[aria-pressed='true'] {
-  background: rgba(255, 255, 255, 0.16);
+/*
+ * Deepcel Workbook — patches to the native dsh surface.
+ *
+ * skin.css styles the chrome that hooks.mjs builds; this file changes the
+ * app itself, and only while the hooks are running: every rule is gated on
+ * body[data-xl-workbook], which apply() sets and cleanup removes, so a skin
+ * switch leaves no trace.
+ *
+ * Three things happen here:
+ *  1. the frame is inset by the chrome height (the app recomputes its own
+ *     grid rows when the padding changes);
+ *  2. the conversation becomes the worksheet: gridlines, row gutter, and
+ *     message blocks as opaque "merged cells";
+ *  3. the native controls that hooks.mjs docks ([data-xl-dock]) are restyled
+ *     for the place they now sit in.
+ */
+
+/* ------------------------------------------------------------------ */
+/* 1. Shell geometry                                                   */
+/* ------------------------------------------------------------------ */
+
+body[data-xl-workbook] [data-dsh-frame] {
+  padding-top: var(--xl-frame-top) !important;
+  padding-bottom: var(--xl-frame-bottom) !important;
 }
 
-
-
-:is(.topTitle, .topMode, .topToken) {
-  display: inline-flex;
-  align-items: center;
-  appearance: none;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  overflow: hidden;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+/* The native session header is replaced by the title bar; its buttons are
+   docked out by hooks.mjs, so it only needs to stop taking space. */
+body[data-xl-workbook] :is([data-phase='hero'], [data-phase='active'], [data-phase='settling']) > div > header {
+  flex: 0 0 0 !important;
+  height: 0 !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  overflow: hidden !important;
 }
 
-
-
-.headerControls button.topToken:hover,
-.headerControls button.topToken[aria-pressed='true'] {
-  background: rgba(255, 255, 255, 0.16);
+/* Room for the row-number gutter. */
+body[data-xl-workbook] :is([data-phase='hero'], [data-phase='active'], [data-phase='settling']) {
+  padding-left: var(--xl-row-head);
 }
 
-
-
-button.toolCell[aria-selected='true'] {
-  color: #185c37;
-  background: var(--deepcel-highlight-solid);
-  box-shadow: inset 0 -2px var(--deepcel-selection);
-  font-weight: 600;
-}
-
-
-
-textarea[data-deepcel-formula-input]:focus {
-  outline: 2px solid var(--deepcel-selection) !important;
-  outline-offset: -2px !important;
-}
-
-
-
-[data-deepcel-model-probing] [role='menu'] {
-  visibility: hidden !important;
-}
-
-
-
-#root [class*='frame']:has(> [class*='sidebarCol']) {
-  background: transparent;
-}
-
-
-
-[data-pane] {
-  background-color: color-mix(in srgb, var(--deepcel-sheet) 94%, transparent);
-  border-color: var(--deepcel-grid) !important;
-  box-shadow: none !important;
-}
-
-
-
-[data-pane='sidebar'] {
-  border-right: 3px solid var(--deepcel-grid-strong) !important;
-}
-
-
-
-[data-pane='details'] {
-  border-left: 3px solid var(--deepcel-grid-strong) !important;
-}
-
-
-
-[data-pane='conversation'] {
-  background: transparent;
-}
-
-
-
-[data-pane='conversation'] > div,
-[data-pane='conversation'] [class*='scrollBody'] {
-  background: transparent !important;
-}
-
-
-
-/* The row-gutter indent and ruled background only make sense while the
-   worksheet coordinates are mounted; without the chrome the sidebar keeps its
-   stock layout (declarative-only activation). */
-body[data-deepcel-chrome] [data-pane='sidebar'] > div {
-  box-sizing: border-box;
-  padding-left: var(--deepcel-row-gutter);
-  background:
-    linear-gradient(to bottom, transparent 23px, var(--deepcel-grid) 24px),
-    color-mix(in srgb, var(--deepcel-header) 94%, transparent);
-  background-size: 100% 24px;
-}
-
-
-
-[class*='sidebarCol'] > div {
-  box-sizing: border-box;
+body[data-xl-workbook][data-xl-headings='off'] :is([data-phase='hero'], [data-phase='active'], [data-phase='settling']) {
   padding-left: 0;
 }
 
+/* ------------------------------------------------------------------ */
+/* 2. Worksheet                                                        */
+/* ------------------------------------------------------------------ */
 
-
-body[data-deepcel-chrome] [data-sidebar-collapsed] [class*='sidebarCol'] {
-  visibility: hidden;
-  pointer-events: none;
-  border-right: 0;
+body[data-xl-workbook] [data-conversation-scroll] {
+  background-color: var(--xl-sheet);
+  background-image:
+    linear-gradient(to right, var(--xl-grid) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--xl-grid) 1px, transparent 1px);
+  background-size: 64px 20px;
+  background-position: 0 var(--xl-phase);
+  /* The app reserves the composer's height at the end of the scroll content;
+     the composer lives in the formula bar now. */
+  --dsh-composer-height: 0px !important;
 }
 
+body[data-xl-workbook] [data-phase='hero'] [data-conversation-scroll] {
+  background-color: transparent;
+}
 
+body[data-xl-workbook][data-xl-grid='off'] [data-conversation-scroll] {
+  background-image: none;
+}
 
-body[data-deepcel-chrome] [data-sidebar-collapsed] [class*='sidebarCol'] :is([class*='_overlay'], [class*='_root']):has(> [role='dialog']) {
-  visibility: visible;
+/* Message blocks: opaque cells so gridlines never run through text. */
+body[data-xl-workbook] [data-chat-flow-kind] {
+  background-color: var(--xl-sheet);
+}
+
+body[data-xl-workbook] [data-phase='hero'] [data-chat-flow-kind] {
+  background-color: transparent;
+}
+
+body[data-xl-workbook] [data-chat-flow] {
+  zoom: var(--xl-zoom);
+}
+
+/* ------------------------------------------------------------------ */
+/* 3. Docked native controls                                           */
+/* ------------------------------------------------------------------ */
+
+[data-xl-dock] {
   pointer-events: auto;
 }
 
-
-
-body[data-deepcel-chrome] [data-sidebar-collapsed] [class*='centerCol'] {
-  width: calc(100% + 56px);
-  margin-left: -56px;
-}
-
-
-
-[data-pane='sidebar'] > div > :first-child,
-[data-pane='conversation'] header {
-  background: var(--deepcel-header);
-  border-bottom: 2px solid var(--deepcel-grid-strong);
-  box-shadow: none;
-}
-
-
-
-[data-pane='sidebar'] > div > button {
-  border: 2px solid var(--deepcel-selection);
-  background: var(--deepcel-sheet);
-  color: var(--deepcel-ink);
-  box-shadow: inset 0 0 0 1px var(--deepcel-sheet);
-  font-weight: 600;
-}
-
-
-
-[data-pane='sidebar'] > div > button:hover {
-  background: var(--deepcel-green-soft);
-}
-
-
-
-[role='tree'],
-[role='treeitem'] {
-  border-color: var(--deepcel-grid);
-}
-
-
-
-[role='treeitem'] {
-  min-height: var(--deepcel-row-height);
-  border-bottom: 1px solid var(--deepcel-grid);
-  background: color-mix(in srgb, var(--deepcel-sheet) 96%, transparent);
-}
-
-
-
-[role='treeitem']:hover {
-  background: color-mix(in srgb, var(--deepcel-highlight-solid) 58%, var(--deepcel-sheet));
-}
-
-
-
-[class*='groupSection'] > :is(
-  [role='treeitem']:not([aria-expanded]),
-  :has(> [role='treeitem']:not([aria-expanded]))
-) {
-  box-sizing: border-box;
-  width: calc(100% - 20px);
-  margin-left: 20px;
-}
-
-
-
-:is([aria-selected='true'], [aria-current='true'], [data-state='active'], [data-state='checked']) {
-  background: var(--deepcel-highlight-solid) !important;
-  color: var(--deepcel-ink) !important;
-  box-shadow: inset 3px 0 var(--deepcel-selection), inset 0 -1px var(--deepcel-selection) !important;
-}
-
-
-
-:is(input:not([class*='searchInput']), textarea, [contenteditable='true']):focus {
-  border: 2px solid var(--deepcel-selection) !important;
-  outline: none !important;
-  box-shadow: inset 0 0 0 1px var(--deepcel-sheet) !important;
-}
-
-
-
-[data-composer-card],
-[data-question-key] > section,
-[data-testid='todo-panel'] {
-  position: relative;
-  border: 2px solid var(--deepcel-selection) !important;
-  background:
-    linear-gradient(to right, transparent 59px, color-mix(in srgb, var(--deepcel-grid) 55%, transparent) 60px),
-    linear-gradient(to bottom, transparent 23px, color-mix(in srgb, var(--deepcel-grid) 55%, transparent) 24px),
-    var(--deepcel-sheet) !important;
-  background-size: var(--deepcel-cell-width) var(--deepcel-row-height) !important;
-  box-shadow: inset 0 0 0 1px var(--deepcel-sheet), 0 0 0 1px var(--deepcel-selection) !important;
-}
-
-
-
-[data-composer-card] :is(textarea, [contenteditable='true']) {
-  border-color: transparent !important;
-  background: color-mix(in srgb, var(--deepcel-sheet) 90%, transparent) !important;
-}
-
-
-
-body[data-deepcel-chrome] [data-phase='hero'] [data-composer-seat] {
-  position: relative;
-  flex: 0 0 240px !important;
-  width: 100%;
-  height: 240px;
-  margin-top: 288px;
-}
-
-
-
-[data-phase='active'] [data-deepcel-workbook-flow] [data-deepcel-flow-container],
-[data-phase='active'] [data-deepcel-workbook-flow] [data-deepcel-cellized],
-[data-phase='active'] [data-deepcel-workbook-flow] [data-deepcel-cell-container] {
-  display: contents !important;
-}
-
-
-
-[data-phase='active'] [data-deepcel-workbook-flow] [data-deepcel-composer-range] {
-  position: relative !important;
-  right: auto !important;
-  bottom: auto !important;
-  left: auto !important;
-  z-index: 2 !important;
-  grid-column: 2 / span 12;
-  grid-row: span var(--deepcel-composer-rows, 4);
-  width: auto !important;
-  height: auto !important;
-  min-height: 0 !important;
+/* Composer: whatever wrappers sit between the docked node and the card, stretch
+   them over the formula input (never anything inside the card), and drop the
+   floating-card look. */
+[data-xl-dock='composer'] div:not([data-composer-card]):not([data-composer-card] *) {
+  width: 100% !important;
+  max-width: none !important;
   margin: 0 !important;
-  padding: 0 !important;
-  align-self: stretch;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+
+[data-xl-dock='composer'] [data-composer-card] {
+  width: 100% !important;
+  max-width: none !important;
+  margin: 0 !important;
+  min-height: 42px !important;
+  justify-content: center !important;
+  padding: 2px 8px !important;
+  gap: 4px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
   background: transparent !important;
 }
 
-
-
-[data-phase='active'] [data-deepcel-workbook-flow] [class*='composerStack'] {
-  box-sizing: border-box;
-  width: 100% !important;
-  max-width: none !important;
+[data-xl-dock='composer'] [data-composer-card] > * {
   margin: 0 !important;
-  gap: 0 !important;
 }
 
-
-
-[data-phase='active'] [data-deepcel-workbook-flow] [class*='toBottomSlot'] {
-  position: absolute !important;
-  right: var(--deepcel-cell-width);
-  bottom: var(--deepcel-row-height);
-}
-
-
-
-[data-deepcel-message-range] {
-  box-sizing: border-box;
-  grid-column: 2 / span 12;
-  grid-row: span var(--deepcel-message-rows, 1);
-  width: auto;
-  min-height: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  content-visibility: auto;
-  contain-intrinsic-size: auto var(--deepcel-message-height, 72px);
-}
-
-
-
-[data-deepcel-message-range][data-deepcel-single-line]:not([data-deepcel-cellized]) {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-}
-
-
-
-[data-deepcel-message-range][data-deepcel-single-line]:not([data-deepcel-cellized]) * {
-  margin-block: 0 !important;
-  line-height: var(--deepcel-row-height) !important;
-}
-
-
-
-[data-deepcel-cell-container] {
-  box-sizing: border-box;
-  margin: 0 !important;
-  padding: 0 !important;
-  gap: 0 !important;
-}
-
-
-
-:is(ul, ol)[data-deepcel-cell-container] {
-  list-style-position: inside;
-}
-
-
-
-[data-deepcel-content-cell] {
-  position: relative;
-  z-index: 2;
-  display: block;
-  box-sizing: border-box;
-  grid-column: 2 / span 12;
-  grid-row: span var(--deepcel-content-cell-rows, 1);
-  align-self: stretch;
-  width: auto;
-  height: auto;
-  min-height: 0;
-  margin: 0 !important;
-  padding: 0 6px !important;
-  border: 1px solid var(--deepcel-grid-strong) !important;
-  border-bottom-width: 0 !important;
-  border-radius: 0 !important;
-  background: var(--deepcel-sheet) !important;
-  line-height: var(--deepcel-row-height) !important;
-  overflow: hidden;
-}
-
-
-
-[data-deepcel-content-cell]:last-child {
-  border-bottom-width: 1px !important;
-}
-
-
-
-[data-deepcel-content-cell][data-deepcel-single-line] {
-  text-align: center;
-}
-
-
-
-li[data-deepcel-content-cell] {
-  display: list-item;
-  list-style-position: inside;
-  padding-left: 18px !important;
-}
-
-
-
-:is([class~='md-code-block'], [class*='tableScroll'])[data-deepcel-content-cell] {
-  overflow: auto;
-}
-
-
-
-img[data-deepcel-content-cell] {
-  object-fit: contain;
-}
-
-
-
-[data-sample='bash'][data-variant='bash'] + * > [data-deepcel-content-cell] {
-  grid-column: 2 / span 12;
-}
-
-
-
-[data-sample='bash'][data-variant='bash'] + * > [data-terminal][data-deepcel-content-cell] {
-  margin: 0 !important;
-  padding: 0 !important;
-  overflow: hidden;
-  border: 1px solid var(--deepcel-grid-strong) !important;
-}
-
-
-
-[data-sample='bash'][data-variant='bash'] + * > button[data-deepcel-content-cell] {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  height: var(--deepcel-row-height);
-  padding: 0 8px !important;
-  overflow: visible;
-  border-radius: 0 !important;
-  opacity: 1;
-}
-
-
-
-[data-chat-flow-kind='turn-tail'] [data-produced-files-row] {
-  min-width: 0;
-  height: var(--deepcel-row-height);
-  line-height: var(--deepcel-row-height);
-}
-
-
-
-[data-chat-flow-kind='turn-tail'] [data-time-hover-root] > [class*='actions'][data-deepcel-content-cell] {
-  display: flex;
-  align-items: center;
-  gap: 0;
-  height: var(--deepcel-row-height);
-  padding: 0 !important;
-  overflow: visible;
-}
-
-
-
-[data-chat-flow-kind='turn-tail'] [data-time-hover-root] > [class*='actions'] > button[aria-label] {
-  width: auto;
-  min-width: max-content;
-  height: var(--deepcel-row-height);
-  padding: 0 8px;
-  border-right: 1px solid var(--deepcel-grid) !important;
-  border-radius: 0;
-}
-
-
-
-[data-chat-flow-kind='turn-tail'] [data-time-hover-root] [role='tooltip'] {
-  z-index: 1000003;
-  width: max-content;
-  max-width: min(420px, 50vw);
-  padding: 3px 7px;
-  overflow: visible;
-  background: #252525 !important;
-  color: #fff !important;
-  white-space: pre-line;
-}
-
-
-
-[data-phase='active'] [data-deepcel-workbook-flow] [data-composer-card] {
-  display: grid !important;
-  grid-template-rows: minmax(calc(3 * var(--deepcel-row-height)), 1fr) var(--deepcel-row-height);
-  box-sizing: border-box;
-  width: 100% !important;
-  height: 100% !important;
-  max-width: none !important;
-  min-height: 0 !important;
-  padding: 0 !important;
-  gap: 0 !important;
-  background: var(--deepcel-sheet) !important;
-}
-
-
-
-[data-phase='active'] [data-deepcel-workbook-flow] [data-deepcel-composer-range] :has(> [data-composer-card]) {
-  align-items: stretch !important;
-  box-sizing: border-box;
-  width: 100% !important;
-  margin: 0 !important;
-  padding: 0 !important;
-}
-
-
-
-[data-phase='active'] [data-deepcel-workbook-flow] [data-composer-card] > [data-input-scroll] {
-  grid-row: 1;
-  box-sizing: border-box;
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-  padding: 0 !important;
-  border-bottom: 1px solid var(--deepcel-grid-strong);
-  background: var(--deepcel-sheet);
-}
-
-
-
-[data-phase='active'] [data-deepcel-workbook-flow] [data-composer-card] [data-input-backdrop],
-[data-phase='active'] [data-deepcel-workbook-flow] [data-composer-card] textarea,
-[data-phase='active'] [data-deepcel-workbook-flow] [data-composer-card] [data-input-mirror] {
-  padding: 0 6px !important;
-  font-size: 14px;
-  line-height: var(--deepcel-row-height);
-}
-
-
-
-[data-phase='active'] [data-deepcel-workbook-flow] [data-composer-card] > [class*='row'] {
-  grid-row: 2;
-  display: flex;
-  align-items: stretch;
-  box-sizing: border-box;
-  width: 100%;
-  height: var(--deepcel-row-height);
-  min-height: var(--deepcel-row-height);
-  padding: 0 !important;
-  gap: 0 !important;
-}
-
-
-
-[data-phase='active'] [data-deepcel-workbook-flow] [data-composer-card] :is([class*='tools'], [class*='modes'], [class*='trailing']) {
-  align-items: stretch;
-  height: var(--deepcel-row-height);
-  gap: 0 !important;
-}
-
-
-
-[data-phase='active'] [data-deepcel-workbook-flow] [data-composer-card] [class*='tools'] {
-  flex: 1 1 auto;
-}
-
-
-
-[data-phase='active'] [data-deepcel-workbook-flow] [data-composer-card] [class*='trailing'] {
-  flex: 0 0 auto;
-  margin-left: auto;
-}
-
-
-
-[data-phase='active'] [data-deepcel-workbook-flow] [data-composer-card] :is(button, select, [role='button']):not([role='menuitem']) {
-  box-sizing: border-box;
-  min-width: var(--deepcel-cell-width);
-  height: var(--deepcel-row-height);
-  min-height: var(--deepcel-row-height);
-  margin: 0 !important;
-  padding: 0 6px !important;
-  border: 0 !important;
-  border-right: 1px solid var(--deepcel-grid) !important;
-  background: var(--deepcel-sheet) !important;
-  color: var(--deepcel-ink) !important;
-  font: 11px/var(--deepcel-row-height) Aptos, Calibri, 'Segoe UI', sans-serif;
-  transform: none !important;
-}
-
-
-
-[data-phase='active'] [data-deepcel-workbook-flow] [data-composer-card] [class*='modes'] :is(button, select, [role='button']) {
-  width: calc(2 * var(--deepcel-cell-width));
-  max-width: calc(2 * var(--deepcel-cell-width));
-}
-
-
-
-[data-phase='active'] [data-deepcel-workbook-flow] [data-composer-card] [class*='trailing'] :is(button, select, [role='button']) {
-  width: calc(2 * var(--deepcel-cell-width));
-  max-width: calc(2 * var(--deepcel-cell-width));
-}
-
-
-
-[data-phase='active'] [data-deepcel-workbook-flow] [data-composer-card] [class*='trailing'] > button:last-child {
-  width: var(--deepcel-cell-width);
-  min-width: var(--deepcel-cell-width);
-  color: #fff !important;
-  background: var(--deepcel-green) !important;
-}
-
-
-
-[data-phase='active'] [data-deepcel-workbook-flow] [data-composer-card] button[aria-haspopup='dialog'] {
-  width: var(--deepcel-cell-width);
-  min-width: var(--deepcel-cell-width);
-}
-
-
-
-[data-deepcel-stats-source] {
-  display: none !important;
-}
-
-
-
-body[data-deepcel-chrome] [data-phase='hero'] [class*='composerStack'] {
-  position: absolute !important;
-  top: 0;
-  left: calc(var(--deepcel-row-gutter) + var(--deepcel-composer-x, 0px));
-  transform: none;
-  box-sizing: border-box;
-  width: 540px !important;
-  height: 240px !important;
-  max-width: none !important;
-  padding: 0 !important;
-  gap: 0 !important;
-}
-
-
-
-body[data-deepcel-chrome] [data-phase='hero'] [class*='headline']:has(> [class*='headlineText']) {
-  position: absolute;
-  top: 0;
-  left: 60px;
-  z-index: 3;
-  box-sizing: border-box;
-  display: grid;
-  grid-template-columns: 60px 300px 60px;
-  align-items: center;
-  width: 420px;
-  height: 24px;
-  column-gap: 0;
-  border-top: 1px solid var(--deepcel-grid-strong);
-  border-right: 1px solid var(--deepcel-grid-strong);
-  border-bottom: 1px solid var(--deepcel-grid-strong);
-  border-left: 1px solid var(--deepcel-grid-strong);
-  background: var(--deepcel-sheet);
-  font-size: 20px;
-  line-height: 23px;
-  font-weight: 400;
-  overflow: hidden;
-  pointer-events: auto;
-}
-
-
-
-body[data-deepcel-chrome] [data-phase='hero'] [class*='headlineText'] {
-  position: relative;
-  z-index: 1;
-  align-self: stretch;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  background: var(--deepcel-sheet);
-  color: var(--deepcel-ink);
-  cursor: text;
-  text-align: center;
-  text-overflow: ellipsis;
-  user-select: text;
-  white-space: nowrap;
-}
-
-
-
-body[data-deepcel-chrome] [data-phase='hero'] [class*='previewBadge'] {
-  display: flex;
-  align-self: stretch;
-  align-items: center;
-  justify-content: center;
-  margin: 0;
-  padding: 0;
-  border-left: 1px solid var(--deepcel-grid);
-  border-top: 0;
-  border-right: 0;
-  border-bottom: 0;
-  border-radius: 0;
-  background: var(--deepcel-sheet);
-  font-size: 12px;
-  line-height: 23px;
-}
-
-
-
-tr[data-trajectory-row-key]:hover > td:last-child {
-  background: var(--dsw-alias-interactive-bg-hover);
-}
-
-
-
-tr[data-trajectory-row-key][data-selected='true'] > td:last-child {
-  background: var(--deepcel-highlight-solid);
-}
-
-
-
-body[data-deepcel-chrome] [data-phase='hero'] [class*='heroWorkspaceRow'] {
-  position: absolute;
-  top: 48px;
-  left: 0;
-  box-sizing: border-box;
-  width: 540px !important;
-  height: 24px;
-  padding: 0 !important;
-}
-
-
-
-body[data-deepcel-chrome] [data-phase='hero'] [class*='heroWorkspaceRow'] > button {
-  box-sizing: border-box;
-  width: 60px;
-  height: 24px;
-  min-height: 24px;
-  padding: 0 5px !important;
-  border: 1px solid var(--deepcel-grid-strong) !important;
-  background: var(--deepcel-sheet) !important;
-  font-size: 11px;
-}
-
-
-
-body[data-deepcel-chrome] [data-phase='hero'] :has(> [data-composer-card]) {
-  position: absolute;
-  top: 72px;
-  left: 0;
-  box-sizing: border-box;
-  width: 540px !important;
-  height: 168px !important;
-  padding: 0 !important;
-}
-
-
-
-body[data-deepcel-chrome] [data-phase='hero'] [data-composer-card] {
-  display: grid !important;
-  grid-template-rows: 144px 24px;
-  box-sizing: border-box;
-  width: 540px !important;
-  height: 168px !important;
-  min-height: 168px !important;
-  padding: 0 !important;
-  gap: 0 !important;
-}
-
-
-
-body[data-deepcel-chrome] [data-phase='hero'] [data-composer-card] > [class*='scroll'] {
-  grid-row: 1;
-  min-height: 0;
-  padding: 0 !important;
-}
-
-
-
-body[data-deepcel-chrome] [data-phase='hero'] [data-composer-card] [class*='grow'] {
-  height: 100%;
-}
-
-
-
-body[data-deepcel-chrome] [data-phase='hero'] [data-composer-card] textarea {
-  box-sizing: border-box;
-  width: 100%;
-  height: 100% !important;
-  padding: 0 5px !important;
-  font-size: 12px;
-  line-height: 24px;
-}
-
-
-
-body[data-deepcel-chrome] [data-phase='hero'] [data-composer-card] > [class*='row'] {
-  position: absolute;
-  left: -2px;
-  bottom: -2px;
-  grid-row: 2;
-  align-items: stretch;
-  box-sizing: border-box;
-  width: 540px;
-  height: 24px;
-  min-height: 24px;
-  padding: 0 !important;
-  border-top: 1px solid var(--deepcel-grid-strong);
-}
-
-
-
-body[data-deepcel-chrome] [data-phase='hero'] [data-composer-card] :is([class*='tools'], [class*='trailing']) {
-  align-items: stretch;
-  height: 23px;
-  gap: 0;
-}
-
-
-
-body[data-deepcel-chrome] [data-phase='hero'] [data-composer-card] [class*='trailing'] {
-  margin-left: auto;
-}
-
-
-
-body[data-deepcel-chrome] [data-phase='hero'] [data-composer-card] :is(button, [role='button']):not([role='menuitem']) {
-  box-sizing: border-box;
-  min-width: 60px;
-  width: auto;
-  height: 23px;
-  min-height: 23px;
-  padding: 0 5px !important;
-  border: 0 !important;
-  border-right: 1px solid var(--deepcel-grid) !important;
-  background: color-mix(in srgb, var(--deepcel-sheet) 94%, transparent) !important;
-}
-
-
-
-body[data-deepcel-chrome] [data-phase='hero'] [data-composer-card] [class*='trailing'] > button:last-child {
-  color: #fff !important;
-  background: var(--deepcel-green) !important;
-}
-
-
-
-body[data-deepcel-chrome] [data-phase='hero'] [data-composer-card] [class*='modes'] button:not([role='menuitem']) > span,
-[data-phase='hero'] [data-composer-card] [class*='trailing'] button[aria-haspopup='menu']:not([role='menuitem']) > span {
-  display: none !important;
-}
-
-
-
-[data-composer-card] [role='menu'] [role='menuitem'] > span {
-  display: inline-flex !important;
-}
-
-
-
-[class*='userRow'] [class*='bubble'] {
-  position: relative;
-  box-sizing: border-box;
-  width: min(420px, 100%);
-  max-width: 100%;
-  padding: 29px 12px 8px !important;
-  border: 1px solid color-mix(in srgb, var(--deepcel-comment-accent) 52%, var(--deepcel-grid-strong)) !important;
-  border-left: 4px solid var(--deepcel-comment-accent) !important;
-  background: var(--deepcel-comment-fill) !important;
-  box-shadow: 2px 2px 0 color-mix(in srgb, var(--deepcel-grid-strong) 44%, transparent) !important;
-}
-
-
-
-:is([data-state='running'], [data-status='running']) {
-  background-image: linear-gradient(transparent 42%, var(--deepcel-highlight) 42%, var(--deepcel-highlight) 86%, transparent 86%) !important;
-}
-
-
-
-:is(pre, code, [data-terminal]) {
-  font-variant-numeric: tabular-nums;
-}
-
-
-
-:is([class*='_overlay'], [class*='_root']):has(> [role='dialog']) > [class*='_mask'] {
-  display: none !important;
-}
-
-
-
-[role='dialog'] {
-  margin: 0 !important;
-  border: 1px solid var(--deepcel-grid-strong) !important;
-  border-top: 2px solid var(--deepcel-selection) !important;
-  background: var(--deepcel-sheet) !important;
-  box-shadow: none !important;
-}
-
-
-
-[class*='_panel'][role='dialog'] {
-  width: min(720px, calc(100vw - var(--deepcel-sheet-origin) - 120px)) !important;
-  height: min(672px, calc(100vh - var(--deepcel-ribbon-height) - 76px)) !important;
-  max-width: none !important;
-}
-
-
-
-[class*='_panel'][role='dialog'] [class*='_nav'] {
-  width: 180px !important;
-  padding: 24px 0 0 !important;
-  border-right: 1px solid var(--deepcel-grid-strong);
-}
-
-
-
-[class*='_panel'][role='dialog'] [class*='_navCell'] {
-  height: 48px !important;
-  padding: 0 10px !important;
-  border-bottom: 1px solid var(--deepcel-grid) !important;
-}
-
-
-
-[class*='_panel'][role='dialog'] [class*='_header'] {
-  height: 48px !important;
-  padding: 12px 10px !important;
-  border-bottom: 1px solid var(--deepcel-grid-strong);
-}
-
-
-
-[class*='_dialog'][role='dialog'] {
-  width: min(540px, calc(100vw - var(--deepcel-sheet-origin) - 120px)) !important;
-  max-height: calc(100vh - var(--deepcel-ribbon-height) - 76px) !important;
-  padding-bottom: 24px !important;
-  gap: 0 !important;
-}
-
-
-
-[class*='_dialog'][role='dialog'] [class*='_header'] {
-  box-sizing: border-box;
-  height: 48px;
-  padding: 12px 10px !important;
-  border-bottom: 1px solid var(--deepcel-grid-strong);
-}
-
-
-
-[class*='_dialog'][role='dialog'] [class*='_body'] {
-  margin-top: 0 !important;
-  padding: 24px 60px 0 !important;
-}
-
-
-
-:is([role='menuitem'], [role='option'], [role='menuitemradio'], [role='menuitemcheckbox']) {
-  min-height: 25px;
-  border-bottom: 1px solid var(--deepcel-grid) !important;
-}
-
-
-
-:is([role='menuitem'], [role='option'], [role='menuitemradio'], [role='menuitemcheckbox']):hover {
-  background: var(--deepcel-highlight-solid) !important;
-  color: var(--deepcel-ink) !important;
-}
-
-
-
-:is(select, button[aria-haspopup='menu'], button[aria-haspopup='listbox']) {
-  border: 1px solid var(--deepcel-grid-strong) !important;
-  background: var(--deepcel-header) !important;
-  color: var(--deepcel-ink) !important;
-}
-
-
-
-:is([data-pane='sidebar'], [class*='sidebarCol'])
-  [class*='search']
-  > input[class*='searchInput'] {
-  border: 0 !important;
-  background: transparent !important;
-  box-shadow: none !important;
-}
-
-
-
-:is([data-pane='sidebar'], [class*='sidebarCol'])
-  [class*='search'][class*='searchExpanded'] {
-  border: 1px solid var(--deepcel-grid-strong) !important;
-  background: var(--deepcel-sheet) !important;
-}
-
-
-
-:is(button, [role='button']):focus-visible {
-  outline: 2px solid var(--deepcel-selection) !important;
-  outline-offset: -1px !important;
-}
-
-
-
-[class*='titlebar'] {
-  display: none !important;
-}
-
-
-
-#root [data-phase] [data-composer-card] {
-  position: fixed !important;
-  inset: 0 auto auto 0 !important;
-  z-index: 1000002 !important;
-  display: block !important;
-  width: 0 !important;
-  min-width: 0 !important;
+/* The tool row is empty while every control is docked elsewhere: drop its
+   height so the text sits centered in the formula box, and bring it back as
+   soon as one control returns to it (data-xl-parked). */
+[data-xl-dock='composer'] [data-composer-card] > [class*='row']:not(:has([data-xl-dock]:not([data-xl-parked]))) {
   height: 0 !important;
   min-height: 0 !important;
-  margin: 0 !important;
   padding: 0 !important;
+  gap: 0 !important;
   overflow: visible !important;
+}
+
+[data-xl-dock='composer'] [data-input-scroll] {
+  height: auto !important;
+  min-height: 22px !important;
+  overflow-x: hidden !important;
+}
+
+/* The hero variant gives the editor a tall box; the formula bar wants a line. */
+[data-xl-dock='composer'] [data-composer-input] {
+  height: auto !important;
+  min-height: 0 !important;
+  padding-top: 8px !important;
+  padding-bottom: 8px !important;
+}
+
+[data-xl-dock='composer'] [data-composer-placeholder] {
+  left: 8px !important;
+}
+
+/* Model cluster, permission switch: keep their native look, drop the seat
+   offsets. */
+[data-xl-dock='models'],
+[data-xl-dock='mode'] {
+  flex-wrap: nowrap;
+}
+
+[data-xl-dock='models'] > * {
+  margin: 0 !important;
+}
+
+/* Title-bar buttons become quiet icon buttons on the strip. */
+[data-xl-dock='util'] button,
+[data-xl-dock='corner'] button {
+  color: var(--xl-ink) !important;
+  background: transparent !important;
+}
+
+[data-xl-dock='util'] button:hover,
+[data-xl-dock='corner'] button:hover {
+  background: rgba(0, 0, 0, 0.06) !important;
+}
+
+[data-xl-dock='util'] svg,
+[data-xl-dock='corner'] svg {
+  color: inherit;
+}
+
+/* View tabs in the status bar. */
+[data-xl-dock='views'] {
+  height: auto !important;
+  gap: 2px !important;
   border: 0 !important;
   background: transparent !important;
-  box-shadow: none !important;
 }
 
-
-
-#root [data-phase] [data-composer-card] * {
-  visibility: hidden !important;
+[data-xl-dock='views'] button {
+  height: 22px !important;
+  padding: 0 10px !important;
+  font-size: 12px !important;
 }
 
+[data-xl-dock='stats'] {
+  gap: 8px !important;
+  font-size: 11.5px !important;
+}
 
+/* ------------------------------------------------------------------ */
+/* Sidebar                                                             */
+/* ------------------------------------------------------------------ */
 
-#root [data-phase] textarea[data-deepcel-formula-input] {
-  position: fixed !important;
-  inset: 89px 0 auto 106px !important;
-  z-index: 1000002 !important;
-  display: block !important;
-  box-sizing: border-box !important;
-  width: auto !important;
-  height: var(--deepcel-formula-height) !important;
-  min-height: var(--deepcel-formula-height) !important;
-  max-height: var(--deepcel-formula-height) !important;
-  margin: 0 !important;
-  padding: 5px 10px !important;
-  overflow-x: hidden !important;
-  overflow-y: auto !important;
-  visibility: visible !important;
-  border: 0 !important;
-  border-bottom: 1px solid var(--deepcel-grid-strong) !important;
-  background: var(--deepcel-sheet) !important;
-  color: var(--deepcel-ink) !important;
-  -webkit-text-fill-color: var(--deepcel-ink) !important;
-  caret-color: var(--deepcel-selection) !important;
-  font: 12px/18px Consolas, monospace !important;
-  resize: none !important;
-  pointer-events: auto !important;
-  cursor: text !important;
-  opacity: 1 !important;
+body[data-xl-workbook] [data-pane='sidebar'] {
+  background: var(--xl-surface);
+}
+
+body[data-xl-workbook] [role='tree'] [class*='sessionRow'][aria-selected='true'] {
+  background: var(--xl-head-active) !important;
+}
+
+body[data-xl-workbook] [role='tree'] [class*='sessionRow'][aria-selected='true'] > [class*='title'] {
+  color: var(--xl-ink) !important;
+  font-weight: 600;
 }
