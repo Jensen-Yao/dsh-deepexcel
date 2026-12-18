@@ -3,87 +3,1807 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Deepcel 工作簿 · Excel 风格 DSH 皮肤</title>
+    <meta
+      name="description"
+      content="Deepcel 工作簿 3.2 — 按简体中文 Microsoft Excel 实测像素打造的 DeepSeek Harness skin-center v2 皮肤：满宽 72×19px 网格、编辑栏原生输入、右上角账户停靠、真实全局网格与字号缩放。"
+    />
+    <title>Deepcel 工作簿 3.2 — 简体中文 Excel 风格 DSH 皮肤</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23217346'/%3E%3Cpath d='M5 8h22v16H5z' fill='none' stroke='%23ffffff' stroke-width='1.8'/%3E%3Cpath d='M5 13.5h22M5 19h22M12.5 8v16M20 8v16' stroke='%23ffffff' stroke-opacity='.55' stroke-width='1.2'/%3E%3Crect x='12.5' y='13.5' width='7.5' height='5.5' fill='%23ffffff' fill-opacity='.28' stroke='%23ffffff' stroke-width='1.6'/%3E%3C/svg%3E"
+    />
     <style>
-      :root { --green: #107c41; --dark: #0b6234; --soft: #e2efda; --ink: #242424; --muted: #616161; --line: #d1d1d1; --strip: #f5f5f5; }
-      * { box-sizing: border-box; }
+      :root {
+        --paper: #ffffff;
+        --surface: #f4f6f5;
+        --surface-2: #eaefec;
+        --emerald: #217346;
+        --emerald-deep: #185c37;
+        --emerald-text: #1c663d;
+        --emerald-tint: #dff0e6;
+        --ink: #1e2320;
+        --ink-soft: #4e5953;
+        --ink-faint: #707c75;
+        --rule: #d5dcd8;
+        --rule-strong: #b6c0ba;
+        --grid-line: #e4e9e6;
+        --code-bg: #1b1f1d;
+        --code-ink: #e8eeea;
+        --shadow-stage: 0 18px 46px rgba(17, 46, 30, 0.12), 0 2px 8px rgba(17, 46, 30, 0.06);
+        --font-ui: 'Microsoft YaHei UI', 'PingFang SC', 'Hiragino Sans GB', 'Segoe UI', system-ui, sans-serif;
+        --font-grid: 'DengXian', '等线', 'Microsoft YaHei UI', sans-serif;
+        --font-mono: 'Cascadia Mono', 'Consolas', 'JetBrains Mono', ui-monospace, monospace;
+      }
+
+      html[data-theme='dark'] {
+        --paper: #191c1a;
+        --surface: #212623;
+        --surface-2: #2a302d;
+        --emerald: #278652;
+        --emerald-deep: #1b653c;
+        --emerald-text: #72dba0;
+        --emerald-tint: #1d3a2a;
+        --ink: #ecf1ee;
+        --ink-soft: #b6c2bb;
+        --ink-faint: #86948c;
+        --rule: #343c37;
+        --rule-strong: #48534c;
+        --grid-line: #272d29;
+        --code-bg: #121513;
+        --code-ink: #e5ece8;
+        --shadow-stage: 0 22px 54px rgba(0, 0, 0, 0.45), 0 2px 10px rgba(0, 0, 0, 0.28);
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html {
+        scroll-behavior: smooth;
+      }
+
       body {
-        margin: 0; background: #fff; color: var(--ink);
-        font: 16px/1.65 "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif;
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font: 15px/1.68 var(--font-ui);
+        -webkit-font-smoothing: antialiased;
       }
-      .hero { background: var(--strip); border-bottom: 1px solid var(--line); color: var(--ink); padding: 48px 24px; text-align: center; }
-      .hero h1 { margin: 0 0 10px; font-size: 34px; letter-spacing: .02em; }
-      .hero p { margin: 0 auto; max-width: 720px; color: var(--muted); }
-      .hero .badge {
-        display: inline-block; margin-top: 18px; padding: 6px 14px;
-        background: var(--soft); color: var(--dark); border-radius: 999px; font-size: 13px;
+
+      a {
+        color: inherit;
+        text-decoration: none;
       }
-      .wrap { max-width: 1060px; margin: 0 auto; padding: 36px 24px; }
-      h2 { color: var(--dark); border-left: 4px solid var(--green); padding-left: 12px; margin-top: 40px; }
-      .shots { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 18px; }
-      .shots figure { margin: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
-      .shots img { display: block; width: 100%; height: auto; }
-      .shots figcaption { padding: 8px 12px; font-size: 13px; color: var(--muted); background: var(--strip); }
-      table { width: 100%; border-collapse: collapse; margin-top: 18px; font-size: 14px; }
-      th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
-      th { background: var(--strip); font-weight: 600; }
-      td:first-child { white-space: nowrap; font-weight: 600; }
-      .feat { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-top: 18px; }
-      .card { border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px; background: #fff; }
-      .card h3 { margin: 0 0 6px; font-size: 17px; color: var(--dark); }
-      .card p { margin: 0; font-size: 14px; color: #444; }
-      code { background: var(--soft); padding: 2px 6px; border-radius: 4px; font-size: .9em; }
-      .install { background: var(--strip); border: 1px solid var(--line); border-radius: 8px; padding: 18px; font-size: 14px; }
-      .install pre { background: #1e1e1e; color: #e6e6e6; padding: 14px; border-radius: 6px; overflow-x: auto; }
-      footer { text-align: center; padding: 28px; color: var(--muted); font-size: 13px; border-top: 1px solid var(--line); }
-      @media (max-width: 720px) { .shots { grid-template-columns: 1fr; } }
+
+      button {
+        font-family: inherit;
+        cursor: pointer;
+      }
+
+      :focus-visible {
+        outline: 2px solid var(--emerald);
+        outline-offset: 2px;
+      }
+
+      /* --------------------------------------------------------------- */
+      /* Top Workbook Navigation Ribbon                                   */
+      /* --------------------------------------------------------------- */
+
+      .topbar {
+        position: sticky;
+        top: 0;
+        z-index: 40;
+        background: var(--paper);
+        border-bottom: 1px solid var(--rule);
+      }
+
+      .topbar-inner {
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: 0 24px;
+        height: 50px;
+        display: flex;
+        align-items: stretch;
+        gap: 20px;
+      }
+
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: 600;
+        font-size: 15px;
+        color: var(--ink);
+        white-space: nowrap;
+      }
+
+      .brand-mark {
+        width: 24px;
+        height: 24px;
+        display: grid;
+        place-items: center;
+        background: var(--emerald);
+        color: #ffffff;
+        font: 700 13px/1 var(--font-mono);
+      }
+
+      .brand-ver {
+        font: 500 12px/1 var(--font-mono);
+        color: var(--emerald-text);
+        background: var(--emerald-tint);
+        padding: 3px 7px;
+      }
+
+      .nav-tabs {
+        display: flex;
+        align-items: flex-end;
+        gap: 2px;
+        margin-left: 8px;
+      }
+
+      .nav-tab {
+        height: 40px;
+        padding: 0 14px;
+        display: inline-flex;
+        align-items: center;
+        font-size: 13.5px;
+        color: var(--ink-soft);
+        border: 1px solid transparent;
+        border-bottom: 0;
+        position: relative;
+        bottom: -1px;
+        white-space: nowrap;
+      }
+
+      .nav-tab:hover {
+        color: var(--ink);
+        background: var(--surface);
+      }
+
+      .nav-tab.is-current {
+        color: var(--emerald-text);
+        font-weight: 600;
+        background: var(--paper);
+        border-color: var(--rule);
+        border-bottom: 1px solid var(--paper);
+      }
+
+      .topbar-actions {
+        margin-left: auto;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .btn-ghost,
+      .btn-emerald {
+        height: 32px;
+        padding: 0 13px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        font-size: 13px;
+        font-weight: 500;
+        border: 1px solid var(--rule-strong);
+        background: var(--paper);
+        color: var(--ink);
+        white-space: nowrap;
+      }
+
+      .btn-ghost:hover {
+        background: var(--surface);
+      }
+
+      .btn-emerald {
+        background: var(--emerald);
+        border-color: var(--emerald);
+        color: #ffffff;
+      }
+
+      .btn-emerald:hover {
+        background: var(--emerald-deep);
+        border-color: var(--emerald-deep);
+      }
+
+      /* --------------------------------------------------------------- */
+      /* Shared Layout Sections                                           */
+      /* --------------------------------------------------------------- */
+
+      .wrap {
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: 0 24px;
+      }
+
+      /* --------------------------------------------------------------- */
+      /* Hero + Interactive Real-DSH Curtain Stage                        */
+      /* --------------------------------------------------------------- */
+
+      .hero {
+        position: relative;
+        padding: 52px 0 64px;
+        background-color: var(--paper);
+        background-image:
+          linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+          linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+        background-size: 72px 24px;
+        border-bottom: 1px solid var(--rule);
+      }
+
+      .hero::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(180deg, var(--paper) 0%, rgba(255, 255, 255, 0) 16%, rgba(255, 255, 255, 0) 78%, var(--paper) 100%);
+        pointer-events: none;
+      }
+
+      html[data-theme='dark'] .hero::after {
+        background: linear-gradient(180deg, var(--paper) 0%, rgba(25, 28, 26, 0) 16%, rgba(25, 28, 26, 0) 78%, var(--paper) 100%);
+      }
+
+      .hero > .wrap {
+        position: relative;
+        z-index: 2;
+      }
+
+      .hero-head {
+        display: grid;
+        grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.85fr);
+        gap: 32px;
+        align-items: end;
+        margin-bottom: 34px;
+      }
+
+      .hero-title {
+        margin: 0;
+        font-size: clamp(28px, 3.6vw, 44px);
+        line-height: 1.18;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        color: var(--ink);
+        max-width: 19ch;
+      }
+
+      .hero-side {
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+      }
+
+      .hero-lead {
+        margin: 0;
+        font-size: 15px;
+        line-height: 1.72;
+        color: var(--ink-soft);
+      }
+
+      .hero-lead code,
+      .section-desc code {
+        font-family: var(--font-mono);
+        font-size: 0.88em;
+        background: var(--surface-2);
+        color: var(--ink);
+        padding: 1px 5px;
+      }
+
+      .hero-cta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+
+      .hero-cta .btn-emerald,
+      .hero-cta .btn-ghost {
+        height: 38px;
+        padding: 0 18px;
+        font-size: 14px;
+      }
+
+      /* Interactive Workbook Showcase Stage */
+      .stage {
+        border: 1px solid var(--rule-strong);
+        background: var(--paper);
+        box-shadow: var(--shadow-stage);
+      }
+
+      .stage-formula {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 36px;
+        padding: 5px 10px;
+        background: var(--surface);
+        border-bottom: 1px solid var(--rule);
+        font-size: 12.5px;
+      }
+
+      .stage-coord {
+        flex: 0 0 auto;
+        min-width: 72px;
+        height: 24px;
+        padding: 0 8px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid var(--rule-strong);
+        background: var(--paper);
+        color: var(--ink);
+        font: 600 12px/1 var(--font-mono);
+      }
+
+      .stage-fx {
+        color: var(--ink-faint);
+        font: italic 600 13px/1 Georgia, serif;
+        padding: 0 4px;
+      }
+
+      .stage-readout {
+        flex: 1 1 auto;
+        min-height: 24px;
+        padding: 3px 10px;
+        border: 1px solid var(--rule);
+        background: var(--paper);
+        color: var(--ink-soft);
+        display: flex;
+        align-items: center;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .stage-readout strong {
+        color: var(--ink);
+        margin-right: 6px;
+      }
+
+      .stage-pin-toggle {
+        flex: 0 0 auto;
+        height: 24px;
+        padding: 0 10px;
+        border: 1px solid var(--rule-strong);
+        background: var(--paper);
+        color: var(--ink);
+        font-size: 12px;
+      }
+
+      .stage-pin-toggle[aria-pressed='true'] {
+        background: var(--emerald);
+        border-color: var(--emerald);
+        color: #ffffff;
+      }
+
+      .compare {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 16 / 9;
+        overflow: hidden;
+        background: #1e1e1e;
+        user-select: none;
+        touch-action: pan-y;
+      }
+
+      .compare-img {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+        pointer-events: none;
+      }
+
+      .compare-dark-layer {
+        position: absolute;
+        inset: 0;
+        clip-path: inset(0 0 0 var(--split, 50%));
+      }
+
+      .compare-divider {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: var(--split, 50%);
+        width: 2px;
+        margin-left: -1px;
+        background: var(--emerald);
+        z-index: 6;
+        cursor: ew-resize;
+      }
+
+      .compare-handle {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: 34px;
+        height: 34px;
+        background: var(--emerald);
+        border: 2px solid #ffffff;
+        color: #ffffff;
+        font: 700 13px/1 var(--font-mono);
+        display: grid;
+        place-items: center;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
+      }
+
+      .compare.is-single .compare-divider {
+        display: none;
+      }
+
+      /* Interactive Seat Hotspot Pins */
+      .pins {
+        position: absolute;
+        inset: 0;
+        z-index: 8;
+        pointer-events: none;
+      }
+
+      .pins[hidden] {
+        display: none;
+      }
+
+      .pin {
+        position: absolute;
+        transform: translate(-50%, -50%);
+        pointer-events: auto;
+        height: 24px;
+        padding: 0 8px;
+        border: 1.5px solid #ffffff;
+        background: rgba(24, 92, 55, 0.94);
+        color: #ffffff;
+        font: 600 11.5px/1 var(--font-ui);
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        box-shadow: 0 3px 10px rgba(0, 0, 0, 0.28);
+        white-space: nowrap;
+      }
+
+      .pin:hover,
+      .pin.is-active {
+        background: #103e25;
+        transform: translate(-50%, -50%) scale(1.05);
+      }
+
+      .pin-ref {
+        font-family: var(--font-mono);
+        font-size: 10.5px;
+        opacity: 0.85;
+      }
+
+      /* Stage Sheet Tab Bar & Status Bar */
+      .stage-tabs {
+        display: flex;
+        align-items: stretch;
+        justify-content: space-between;
+        height: 32px;
+        padding: 0 10px 0 6px;
+        background: var(--surface);
+        border-top: 1px solid var(--rule-strong);
+      }
+
+      .sheet-tab-group {
+        display: flex;
+        align-items: stretch;
+      }
+
+      .sheet-tab {
+        appearance: none;
+        border: 0;
+        border-right: 1px solid var(--rule);
+        background: transparent;
+        color: var(--ink-soft);
+        padding: 0 15px;
+        font-size: 12.5px;
+        display: inline-flex;
+        align-items: center;
+      }
+
+      .sheet-tab:hover {
+        background: var(--surface-2);
+        color: var(--ink);
+      }
+
+      .sheet-tab.is-active {
+        position: relative;
+        top: -1px;
+        height: 32px;
+        background: var(--paper);
+        color: var(--emerald-text);
+        font-weight: 600;
+        border-left: 1px solid var(--rule-strong);
+        border-right: 1px solid var(--rule-strong);
+        box-shadow: inset 0 -3px 0 var(--emerald);
+      }
+
+      .stage-hint {
+        display: inline-flex;
+        align-items: center;
+        font-size: 12px;
+        color: var(--ink-faint);
+      }
+
+      .stage-status {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        height: 24px;
+        padding: 0 12px;
+        background: var(--emerald);
+        color: #ffffff;
+        font-size: 11.5px;
+      }
+
+      .stage-status-right {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        font-family: var(--font-mono);
+        font-size: 11px;
+        opacity: 0.94;
+      }
+
+      /* --------------------------------------------------------------- */
+      /* Section Headings                                                 */
+      /* --------------------------------------------------------------- */
+
+      .section {
+        padding: 64px 0;
+        border-bottom: 1px solid var(--rule);
+      }
+
+      .section-alt {
+        background: var(--surface);
+      }
+
+      .section-head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 24px;
+        margin-bottom: 28px;
+        flex-wrap: wrap;
+      }
+
+      .section-title {
+        margin: 0;
+        font-size: clamp(22px, 2.4vw, 28px);
+        font-weight: 700;
+        line-height: 1.25;
+        letter-spacing: -0.015em;
+      }
+
+      .section-desc {
+        margin: 0;
+        max-width: 56ch;
+        font-size: 14.5px;
+        color: var(--ink-soft);
+      }
+
+      /* --------------------------------------------------------------- */
+      /* Section 2: Interactive Live Mini-Workbook + Seat Mapping Sheet   */
+      /* --------------------------------------------------------------- */
+
+      .sandbox-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+        gap: 28px;
+        align-items: start;
+      }
+
+      .mini-xl {
+        border: 1px solid var(--rule-strong);
+        background: var(--paper);
+        min-width: 0;
+      }
+
+      .mini-toolbar {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+        padding: 8px 10px;
+        background: var(--surface);
+        border-bottom: 1px solid var(--rule);
+        font-size: 12px;
+      }
+
+      .mini-select {
+        height: 26px;
+        padding: 0 8px;
+        border: 1px solid var(--rule-strong);
+        background: var(--paper);
+        color: var(--ink);
+        font: 12px var(--font-ui);
+      }
+
+      .mini-formula {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 5px 10px;
+        border-bottom: 1px solid var(--rule);
+        background: var(--paper);
+        font-size: 12px;
+      }
+
+      .mini-namebox {
+        min-width: 68px;
+        height: 24px;
+        padding: 0 8px;
+        border: 1px solid var(--rule-strong);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font: 600 12px/1 var(--font-mono);
+      }
+
+      .mini-fvalue {
+        flex: 1 1 auto;
+        color: var(--ink-soft);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .mini-viewport {
+        position: relative;
+        height: 262px;
+        overflow: auto;
+        background: var(--paper);
+        user-select: none;
+      }
+
+      .mini-sheet {
+        position: relative;
+        display: inline-grid;
+        grid-template-columns: 34px repeat(6, var(--m-col-w, 86px));
+        grid-auto-rows: var(--m-row-h, 28px);
+        font-family: var(--m-font, var(--font-grid));
+      }
+
+      .mini-ch,
+      .mini-rh,
+      .mini-corner {
+        background: var(--surface);
+        color: var(--ink-soft);
+        border-right: 1px solid var(--rule);
+        border-bottom: 1px solid var(--rule);
+        display: grid;
+        place-items: center;
+        font: 11.5px var(--font-ui);
+      }
+
+      .mini-ch.is-active,
+      .mini-rh.is-active {
+        background: var(--emerald-tint);
+        color: var(--emerald-text);
+        font-weight: 600;
+      }
+
+      .mini-corner {
+        position: relative;
+      }
+
+      .mini-corner::after {
+        content: '';
+        position: absolute;
+        right: 3px;
+        bottom: 3px;
+        width: 9px;
+        height: 9px;
+        background: linear-gradient(to top left, var(--rule-strong) 0 49%, transparent 50%);
+      }
+
+      .mini-cell {
+        position: relative;
+        padding: 0 7px;
+        border-right: 1px solid var(--grid-line);
+        border-bottom: 1px solid var(--grid-line);
+        display: flex;
+        align-items: center;
+        font-size: var(--m-font-size, 13px);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        color: var(--ink);
+        cursor: cell;
+      }
+
+      .mini-cell.is-head {
+        background: var(--emerald-tint);
+        font-weight: 600;
+      }
+
+      .mini-cell.is-num {
+        justify-content: flex-end;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .mini-cell.is-in-range {
+        background: rgba(33, 115, 70, 0.11);
+      }
+
+      .mini-sel-box {
+        position: absolute;
+        border: 2px solid var(--emerald);
+        pointer-events: none;
+        z-index: 4;
+      }
+
+      .mini-sel-box::after {
+        content: '';
+        position: absolute;
+        right: -4px;
+        bottom: -4px;
+        width: 6px;
+        height: 6px;
+        background: var(--emerald);
+        border: 1px solid var(--paper);
+      }
+
+      .mini-status {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        height: 26px;
+        padding: 0 10px;
+        background: var(--emerald);
+        color: #ffffff;
+        font-size: 11.5px;
+      }
+
+      .mini-zoom-ctrl {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .mini-zoom-ctrl input[type='range'] {
+        width: 108px;
+        accent-color: #ffffff;
+        cursor: pointer;
+      }
+
+      .mini-zoom-readout {
+        font-family: var(--font-mono);
+        min-width: 38px;
+        text-align: right;
+      }
+
+      /* Key Highlights Column beside Sandbox */
+      .highlights {
+        display: flex;
+        flex-direction: column;
+        border-top: 1px solid var(--rule);
+      }
+
+      .hl-item {
+        padding: 16px 0;
+        border-bottom: 1px solid var(--rule);
+        display: grid;
+        grid-template-columns: 64px minmax(0, 1fr);
+        gap: 14px;
+        align-items: baseline;
+      }
+
+      .hl-coord {
+        font: 600 12px/1 var(--font-mono);
+        color: var(--emerald-text);
+        background: var(--emerald-tint);
+        padding: 4px 0;
+        text-align: center;
+      }
+
+      .hl-item h3 {
+        margin: 0 0 4px;
+        font-size: 15.5px;
+        font-weight: 600;
+        color: var(--ink);
+      }
+
+      .hl-item p {
+        margin: 0;
+        font-size: 13.5px;
+        line-height: 1.65;
+        color: var(--ink-soft);
+      }
+
+      /* --------------------------------------------------------------- */
+      /* Section 3: Authentic Excel Worksheet Seat Mapping Table          */
+      /* --------------------------------------------------------------- */
+
+      .xl-sheet-table-wrap {
+        border: 1px solid var(--rule-strong);
+        background: var(--paper);
+        overflow-x: auto;
+      }
+
+      .xl-sheet-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13.5px;
+        min-width: 680px;
+      }
+
+      .xl-sheet-table thead th {
+        background: var(--surface);
+        color: var(--ink-soft);
+        font-weight: 600;
+        text-align: left;
+        padding: 8px 12px;
+        border-bottom: 1px solid var(--rule-strong);
+        border-right: 1px solid var(--rule);
+        font-size: 12.5px;
+      }
+
+      .xl-sheet-table thead th.col-idx {
+        width: 44px;
+        text-align: center;
+        font-family: var(--font-mono);
+      }
+
+      .xl-sheet-table tbody th {
+        background: var(--surface);
+        color: var(--ink-faint);
+        font: 500 12px var(--font-mono);
+        text-align: center;
+        border-right: 1px solid var(--rule-strong);
+        border-bottom: 1px solid var(--rule);
+        padding: 10px 6px;
+      }
+
+      .xl-sheet-table tbody td {
+        padding: 11px 14px;
+        border-right: 1px solid var(--grid-line);
+        border-bottom: 1px solid var(--rule);
+        vertical-align: top;
+        color: var(--ink-soft);
+      }
+
+      .xl-sheet-table tbody tr:hover td {
+        background: var(--surface);
+      }
+
+      .xl-sheet-table tbody td:first-of-type {
+        width: 210px;
+        font-weight: 600;
+        color: var(--ink);
+        white-space: nowrap;
+      }
+
+      .xl-sheet-table code {
+        font-family: var(--font-mono);
+        font-size: 12px;
+        background: var(--emerald-tint);
+        color: var(--emerald-deep);
+        padding: 1px 5px;
+      }
+
+      html[data-theme='dark'] .xl-sheet-table code {
+        color: #8ee0b0;
+      }
+
+      /* --------------------------------------------------------------- */
+      /* Section 4: Install & Engineering Contract                        */
+      /* --------------------------------------------------------------- */
+
+      .install-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+        gap: 28px;
+        align-items: start;
+      }
+
+      .cmd-block {
+        border: 1px solid var(--rule-strong);
+        background: var(--paper);
+        min-width: 0;
+      }
+
+      .cmd-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 9px 14px;
+        background: var(--surface);
+        border-bottom: 1px solid var(--rule);
+        font-size: 13px;
+        font-weight: 600;
+      }
+
+      .copy-btn {
+        height: 26px;
+        padding: 0 11px;
+        border: 1px solid var(--rule-strong);
+        background: var(--paper);
+        color: var(--ink);
+        font-size: 12px;
+      }
+
+      .copy-btn:hover {
+        background: var(--emerald);
+        border-color: var(--emerald);
+        color: #ffffff;
+      }
+
+      .cmd-pre {
+        margin: 0;
+        padding: 16px 18px;
+        background: var(--code-bg);
+        color: var(--code-ink);
+        font: 13px/1.7 var(--font-mono);
+        overflow-x: auto;
+      }
+
+      .cmd-note {
+        padding: 12px 16px;
+        font-size: 13px;
+        color: var(--ink-soft);
+        border-top: 1px solid var(--rule);
+      }
+
+      .cmd-note code {
+        font-family: var(--font-mono);
+        font-size: 12px;
+        background: var(--surface-2);
+        padding: 1px 5px;
+      }
+
+      .ledger {
+        border: 1px solid var(--rule-strong);
+        background: var(--paper);
+      }
+
+      .ledger-row {
+        display: flex;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 11px 16px;
+        border-bottom: 1px solid var(--rule);
+        font-size: 13.5px;
+      }
+
+      .ledger-row:last-child {
+        border-bottom: 0;
+      }
+
+      .ledger-k {
+        color: var(--ink-soft);
+        white-space: nowrap;
+      }
+
+      .ledger-v {
+        text-align: right;
+        font-weight: 600;
+        color: var(--ink);
+      }
+
+      .ledger-v.is-mono {
+        font-family: var(--font-mono);
+        font-size: 12.5px;
+      }
+
+      /* --------------------------------------------------------------- */
+      /* Excel Green Status-Bar Footer                                    */
+      /* --------------------------------------------------------------- */
+
+      .footer {
+        background: var(--emerald-deep);
+        color: rgba(255, 255, 255, 0.9);
+        font-size: 12.5px;
+      }
+
+      .footer-inner {
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: 14px 24px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .footer-links {
+        display: flex;
+        gap: 18px;
+      }
+
+      .footer-links a:hover {
+        text-decoration: underline;
+      }
+
+      /* --------------------------------------------------------------- */
+      /* Responsive                                                       */
+      /* --------------------------------------------------------------- */
+
+      @media (max-width: 960px) {
+        .hero-head,
+        .sandbox-grid,
+        .install-grid {
+          grid-template-columns: minmax(0, 1fr);
+        }
+
+        .nav-tabs {
+          display: none;
+        }
+      }
+
+      @media (max-width: 640px) {
+        .wrap,
+        .topbar-inner,
+        .footer-inner {
+          padding-left: 16px;
+          padding-right: 16px;
+        }
+
+        .topbar-inner {
+          gap: 10px;
+        }
+
+        .brand {
+          font-size: 14px;
+          gap: 8px;
+        }
+
+        .brand-ver,
+        .topbar-actions .btn-emerald {
+          display: none;
+        }
+
+        .topbar-actions .btn-ghost {
+          padding: 0 10px;
+          font-size: 12.5px;
+        }
+
+        .hero {
+          padding: 34px 0 44px;
+        }
+
+        .section {
+          padding: 44px 0;
+        }
+
+        .stage-formula {
+          flex-wrap: wrap;
+          gap: 6px;
+        }
+
+        .stage-pin-toggle {
+          margin-left: auto;
+        }
+
+        .stage-readout {
+          order: 3;
+          flex: 1 1 100%;
+          display: block;
+          white-space: normal;
+          line-height: 1.5;
+          padding: 5px 8px;
+        }
+
+        .xl-sheet-table {
+          min-width: 520px;
+        }
+
+        .xl-sheet-table tbody td:first-of-type {
+          width: 144px;
+          white-space: normal;
+        }
+
+        .sheet-tab {
+          padding: 0 10px;
+          font-size: 12px;
+        }
+
+        .stage-hint,
+        .stage-status-right {
+          display: none;
+        }
+
+        .mini-zoom-ctrl input[type='range'] {
+          width: 82px;
+        }
+
+        .hl-item {
+          grid-template-columns: 58px minmax(0, 1fr);
+          gap: 10px;
+        }
+
+        .ledger-row {
+          flex-wrap: wrap;
+          gap: 4px 12px;
+        }
+
+        .ledger-v {
+          text-align: left;
+          word-break: break-word;
+        }
+
+        .pin {
+          font-size: 10.5px;
+          height: 22px;
+          padding: 0 6px;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto;
+        }
+      }
     </style>
   </head>
   <body>
-    <header class="hero">
-      <h1>Deepcel 工作簿</h1>
-      <p>把 DeepSeek Harness WebUI 变成一张 Excel 工作表：标题栏、功能区、编辑栏、列标行号、工作表标签和状态栏。原生输入框就在编辑栏里，模型与权限开关常驻功能区。</p>
-      <span class="badge">dsh skin-center v2 · 2.0 · BSD-3-Clause</span>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="#top">
+          <span class="brand-mark" aria-hidden="true">X</span>
+          <span>Deepcel 工作簿</span>
+          <span class="brand-ver">3.2.0</span>
+        </a>
+
+        <nav class="nav-tabs" aria-label="页面导航">
+          <a class="nav-tab is-current" href="#showcase">实机对比</a>
+          <a class="nav-tab" href="#interactive">真缩放体验</a>
+          <a class="nav-tab" href="#seats">席位映射</a>
+          <a class="nav-tab" href="#install">安装与契约</a>
+        </nav>
+
+        <div class="topbar-actions">
+          <button type="button" class="btn-ghost" id="pageThemeBtn" aria-label="切换页面深浅色">深色外观</button>
+          <a class="btn-ghost" href="https://github.com/Jensen-Yao/dsh-deepexcel" target="_blank" rel="noopener">GitHub</a>
+          <a class="btn-emerald" href="#install">安装皮肤</a>
+        </div>
+      </div>
     </header>
 
-    <main class="wrap">
-      <h2>界面预览</h2>
-      <div class="shots">
-        <figure><img src="../preview/light.webp" alt="浅色预览" /><figcaption>浅色 · 对话页</figcaption></figure>
-        <figure><img src="../preview/dark.webp" alt="深色预览" /><figcaption>深色主题</figcaption></figure>
-      </div>
+    <main id="top">
+      <section class="hero" id="showcase">
+        <div class="wrap">
+          <div class="hero-head">
+            <h1 class="hero-title">把 DeepSeek Harness 变成一张真正的简体中文 Excel 工作簿</h1>
+            <div class="hero-side">
+              <p class="hero-lead">
+                按本机简体中文 Microsoft Excel 实测像素构建的 <code>skin-center v2</code> 皮肤。满宽零漂移 72×19px 网格、编辑栏原生输入、右上角账户停靠与真实全局网格字号缩放，同时保留全部原生能力与插件生态。
+              </p>
+              <div class="hero-cta">
+                <a class="btn-emerald" href="#install">获取安装命令</a>
+                <a class="btn-ghost" href="https://github.com/Jensen-Yao/dsh-deepexcel" target="_blank" rel="noopener">查看仓库源码</a>
+              </div>
+            </div>
+          </div>
 
-      <h2>界面对照</h2>
-      <table>
-        <tr><th>Excel 里</th><th>Deepcel 工作簿</th></tr>
-        <tr><td>标题栏</td><td>会话名、会话搜索框，右侧是原生的会话面板 / 更多 / 右侧窗格按钮</td></tr>
-        <tr><td>选项卡</td><td>文件 · 开始 · 视图 · 加载项，每个按钮都有实际功能</td></tr>
-        <tr><td>功能区</td><td>「开始」里是粘贴、缩放、版心、新建会话、查找；右侧常驻「模式」「模型」两组</td></tr>
-        <tr><td>编辑栏</td><td><strong>原生输入框</strong>，右端是附件、语音、发送；名称框显示选中区域</td></tr>
-        <tr><td>列标 / 行号</td><td>A、B、C 与 1、2、3，行号随对话滚动</td></tr>
-        <tr><td>工作表标签</td><td>当前工作区下的会话，点击切换，右键打开会话菜单</td></tr>
-        <tr><td>状态栏</td><td>就绪状态、速度与用量统计、对话视图切换、缩放滑块</td></tr>
-      </table>
+          <div class="stage" aria-label="Deepcel 3.2 实机双色交互对比">
+            <div class="stage-formula">
+              <span class="stage-coord" id="stageCoord">B5:L17</span>
+              <span class="stage-fx" aria-hidden="true">fx</span>
+              <div class="stage-readout" id="stageReadout">
+                <strong>实机双色对比</strong>拖动绿色分屏滑块，或点击底部工作表标签切换浅色/深色与席位标注
+              </div>
+              <button type="button" class="stage-pin-toggle" id="pinToggle" aria-pressed="false">显示席位标注</button>
+            </div>
 
-      <h2>功能特性</h2>
-      <div class="feat">
-        <div class="card"><h3>输入框就在编辑栏</h3><p>名称框和 fx 右边就是打字的地方；<code>/</code> 指令、<code>@</code> 引用、附件、语音输入都在手边。</p></div>
-        <div class="card"><h3>模型切换常驻可见</h3><p>功能区右侧的「模型」组：模型、推理档位、团队模式；旁边是访问权限。折叠功能区时它们回到编辑栏里。</p></div>
-        <div class="card"><h3>原生控件原样保留</h3><p>所有按钮都是应用自己的节点，只是换了位置，菜单、快捷键和禁用状态不变。</p></div>
-        <div class="card"><h3>工作表就是会话</h3><p>底部标签对应工作区里的会话；点击空白选中单元格，点击消息选中它覆盖的区域。</p></div>
-        <div class="card"><h3>完整暗色主题</h3><p>跟随 DSH 的深浅色设置，功能区、网格、行列标与状态栏一起切换。</p></div>
-        <div class="card"><h3>可干净卸载</h3><p>切换到别的皮肤时所有改动全部还原。</p></div>
-      </div>
+            <div class="compare" id="compareStage" style="--split: 52%">
+              <img class="compare-img" src="assets/light.webp" alt="Deepcel 3.2 简体中文白色主题实机界面" width="1280" height="720" />
+              <div class="compare-dark-layer" id="darkLayer">
+                <img class="compare-img" src="assets/dark.webp" alt="Deepcel 3.2 深色主题实机界面" width="1280" height="720" />
+              </div>
 
-      <h2>安装</h2>
-      <div class="install">
-        <p>在仓库目录里运行安装脚本（会把文件复制到 <code>~/.dsh/skins/deepcel</code> 并生成 provenance）：</p>
-        <pre><code>python tools/install.py</code></pre>
-        <p style="margin-top:10px">然后在 DSH 里打开 <strong>设置 → Web 扩展 → 皮肤</strong>，选择「Deepcel 工作簿」。</p>
-        <p style="margin-top:10px">提示：<code>dsh-market.provenance.json</code> 由安装脚本生成，皮肤中心据此信任 hooks；请总是通过脚本安装，手写复制容易因为换行符导致哈希不符。</p>
-      </div>
+              <div class="compare-divider" id="compareDivider" role="slider" tabindex="0" aria-label="拖动对比浅色与深色主题" aria-valuemin="0" aria-valuemax="100" aria-valuenow="52">
+                <div class="compare-handle" aria-hidden="true">↔</div>
+              </div>
+
+              <div class="pins" id="stagePins" hidden>
+                <button
+                  type="button"
+                  class="pin"
+                  style="left: 50%; top: 2.8%"
+                  data-coord="H1"
+                  data-title="标题栏搜索"
+                  data-desc="居中显示「会话名 - Excel」，外观与真 Excel 窗口标题一致，点击直接唤起原生会话搜索（Alt+Q）。"
+                >
+                  <span class="pin-ref">H1</span><span>标题搜索</span>
+                </button>
+                <button
+                  type="button"
+                  class="pin"
+                  style="left: 78%; top: 2.8%"
+                  data-coord="N1"
+                  data-title="右上角微软账户席位"
+                  data-desc="直接停靠原生用户账户（用户名 + 圆头像），点击原样弹出账号与设置菜单，桌面端自动预留 40px 窗口控制区。"
+                >
+                  <span class="pin-ref">N1</span><span>账户停靠</span>
+                </button>
+                <button
+                  type="button"
+                  class="pin"
+                  style="left: 33%; top: 15%"
+                  data-coord="E2"
+                  data-title="完整 7 组「开始」+ 全 8 选项卡"
+                  data-desc="实心 #217346 文件 Backstage、完整 7 组彩色图标与真 0px 下拉菜单（字体/字号/5色填充/样式/共享），其余 7 选项卡全部可用。"
+                >
+                  <span class="pin-ref">E2</span><span>7 组功能区</span>
+                </button>
+                <button
+                  type="button"
+                  class="pin"
+                  style="left: 85%; top: 15%"
+                  data-coord="O2"
+                  data-title="垂直绿盾模式 + 满宽计算引擎"
+                  data-desc="权限重塑为 Excel 垂直绿色盾牌大按钮；模型选择器占满首行组合框并隐藏鲸鱼图标，思考强度与团队模式扁平列于次行。"
+                >
+                  <span class="pin-ref">O2</span><span>模式与引擎</span>
+                </button>
+                <button
+                  type="button"
+                  class="pin"
+                  style="left: 20%; top: 24.6%"
+                  data-coord="B3"
+                  data-title="26px 精准编辑栏与轮次导航"
+                  data-desc="名称框点击展开全会话轮次跳转；原生 Lexical 单行停靠、多行自动展开；/ 与 @ 向下弹出并浮于列标之上；排队消息紧贴下方呈黄色信息条。"
+                >
+                  <span class="pin-ref">B3</span><span>编辑栏与名称框</span>
+                </button>
+                <button
+                  type="button"
+                  class="pin"
+                  style="left: 40%; top: 55%"
+                  data-coord="B5:L17"
+                  data-title="零漂移 72×19px 满宽工作表"
+                  data-desc="CSS 保活抽屉隐藏左侧栏释放 100% 宽度；可点击行列标与 ◢ 角块、空白格拖拽框选、方向键移动、合并单元格正文与 Excel 表格。"
+                >
+                  <span class="pin-ref">B5:L17</span><span>满宽网格与表格</span>
+                </button>
+                <button
+                  type="button"
+                  class="pin"
+                  style="left: 88%; top: 96.5%"
+                  data-coord="Q24"
+                  data-title="实心绿底状态栏与真全局缩放"
+                  data-desc="纯白无药丸 tok/s、缓存命中与 dsh-usage 余额；右下角滑块与 Ctrl+滚轮真实同步缩放列宽、行高、选区绿框与全部内层正文字号。"
+                >
+                  <span class="pin-ref">Q24</span><span>绿底状态栏与真缩放</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="stage-tabs">
+              <div class="sheet-tab-group" role="tablist" aria-label="预览模式切换">
+                <button type="button" class="sheet-tab is-active" role="tab" aria-selected="true" data-mode="split">分屏对比</button>
+                <button type="button" class="sheet-tab" role="tab" aria-selected="false" data-mode="light">浅色白色主题</button>
+                <button type="button" class="sheet-tab" role="tab" aria-selected="false" data-mode="dark">深色主题</button>
+              </div>
+              <span class="stage-hint">提示：左右拖动中线即可逐像素对比浅色与深色渲染</span>
+            </div>
+
+            <div class="stage-status">
+              <span>就绪</span>
+              <div class="stage-status-right">
+                <span>1280×720 实机渲染</span>
+                <span>0 违规 / 0 告警</span>
+                <span>Web &amp; Windows Desktop</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="interactive">
+        <div class="wrap">
+          <div class="section-head">
+            <h2 class="section-title">先在网页里试一下真缩放与框选的手感</h2>
+            <p class="section-desc">
+              3.2 版把右下角滑块、功能区字体切换、空白格拖拽框选和零漂移网格全做成了真实联动。下面这块迷你工作表使用同一套几何比例，可以直接拖动滑块或拖选单元格。
+            </p>
+          </div>
+
+          <div class="sandbox-grid">
+            <div class="mini-xl">
+              <div class="mini-toolbar">
+                <label for="miniFontSelect">字体</label>
+                <select id="miniFontSelect" class="mini-select" aria-label="切换体验工作表字体">
+                  <option value="dengxian">等线</option>
+                  <option value="yahei">微软雅黑</option>
+                  <option value="songti">宋体</option>
+                  <option value="mono">Consolas</option>
+                </select>
+                <label for="miniSizeSelect">字号</label>
+                <select id="miniSizeSelect" class="mini-select" aria-label="切换体验工作表字号">
+                  <option value="10">10</option>
+                  <option value="11" selected>11</option>
+                  <option value="13">13</option>
+                  <option value="15">15</option>
+                </select>
+                <span style="margin-left: auto; color: var(--ink-faint)">拖动网格可框选区域</span>
+              </div>
+
+              <div class="mini-formula">
+                <span class="mini-namebox" id="miniName">B2:D4</span>
+                <span class="stage-fx" aria-hidden="true">fx</span>
+                <span class="mini-fvalue" id="miniFormulaVal">=SUM(C2:C5) 部门预算合计 1,480.0 万</span>
+              </div>
+
+              <div class="mini-viewport" id="miniViewport">
+                <div class="mini-sheet" id="miniSheet"></div>
+              </div>
+
+              <div class="mini-status">
+                <span id="miniCount">计数: 3×3</span>
+                <div class="mini-zoom-ctrl">
+                  <span>−</span>
+                  <input id="miniZoom" type="range" min="75" max="150" step="5" value="100" aria-label="调节迷你工作表缩放比例" />
+                  <span>+</span>
+                  <span class="mini-zoom-readout" id="miniZoomVal">100%</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="highlights">
+              <div class="hl-item">
+                <span class="hl-coord">72×19</span>
+                <div>
+                  <h3>零漂移网格与全可见行号</h3>
+                  <p>列标、行号与背景网格严格按 <code>border-box</code> 像素锁定，从 A 列到 Q 列、第 1 行到上千行不偏移；新建页与会话页左侧 1、2、3 行号全程稳显不被遮挡。</p>
+                </div>
+              </div>
+              <div class="hl-item">
+                <span class="hl-coord">70–160%</span>
+                <div>
+                  <h3>网格、选区与正文同步真缩放</h3>
+                  <p>拖动状态栏滑块或按住 <code>Ctrl + 滚轮</code>，列宽、行高、行号栏宽、选区绿框与全部内层 Markdown 段落、表格、代码字号同步缩放，卸载后原样归还宿主变量。</p>
+                </div>
+              </div>
+              <div class="hl-item">
+                <span class="hl-coord">B2:E5</span>
+                <div>
+                  <h3>名称框轮次导航与键盘格间移动</h3>
+                  <p>点击名称框列出整场会话提问坐标一键跳转；点击列标、行号、<code>◢</code> 角块选中整列/整行/全表；空白格支持拖拽框选、方向键移动与 <code>F2</code> 直达编辑栏。</p>
+                </div>
+              </div>
+              <div class="hl-item">
+                <span class="hl-coord">Win 40px</span>
+                <div>
+                  <h3>Web 与 Windows 桌面端原生贴合</h3>
+                  <p>自动屏蔽桌面端浮动「应用 / 编辑」对左上工具栏的遮挡（入口收纳至绿色「文件」Backstage），同步匹配 40px 窗口控制区高度与无缝纯白底色。</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section section-alt" id="seats">
+        <div class="wrap">
+          <div class="section-head">
+            <h2 class="section-title">全功能席位对照表</h2>
+            <p class="section-desc">
+              不删减 DSH 的任何原生能力，也不让聊天软件的圆角气泡和浮标破坏工作簿观感——每一项功能都安排在中文 Excel 里最顺手的位置。
+            </p>
+          </div>
+
+          <div class="xl-sheet-table-wrap">
+            <table class="xl-sheet-table">
+              <thead>
+                <tr>
+                  <th class="col-idx" aria-label="行号"></th>
+                  <th>A · 简体中文 Excel 席位</th>
+                  <th>B · Deepcel 工作簿 3.2 真实映射</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th>1</th>
+                  <td>标题栏左侧快速访问</td>
+                  <td>导航窗格抽屉（一键展开/收起完整侧栏工作区）、导出 Markdown、撤销/恢复、新建会话、工作簿菜单；桌面端自动隐藏遮挡 QAT 的浮动「应用/编辑」。</td>
+                </tr>
+                <tr>
+                  <th>2</th>
+                  <td>居中「会话名 - Excel」</td>
+                  <td>外观与 Excel 文档标题完全一致，点击直接唤起 DSH 原生会话搜索（支持 <code>Alt+Q</code> 快捷键）。</td>
+                </tr>
+                <tr>
+                  <th>3</th>
+                  <td>右上角微软账户位</td>
+                  <td>原生 <code>sidebar.settings</code> 账户按钮翻转停靠为「用户名 + 圆头像」，点击原样弹出账号与设置菜单；Windows 桌面端自动留出 40px×140px 窗口控制区。</td>
+                </tr>
+                <tr>
+                  <th>4</th>
+                  <td>绿底「文件」与全 8 选项卡</td>
+                  <td>实心 <code>#217346</code> 文件 Backstage（新建、导航、复制全文、导出 MD/CSV、桌面应用菜单、恢复默认）与 7 组完整中文「开始」功能区，以及「插入 / 页面布局 / 公式 / 数据 / 审阅 / 视图 / 加载项」全部充实可用。</td>
+                </tr>
+                <tr>
+                  <th>5</th>
+                  <td>右侧「模式」与「计算引擎」</td>
+                  <td>权限以 Excel 垂直绿色盾牌大按钮呈现；模型选择器以满宽组合框居中首行并隐藏鲸鱼图标，思考强度与团队模式扁平列于次行；折叠功能区时自动收束为 22px 单行条。</td>
+                </tr>
+                <tr>
+                  <th>6</th>
+                  <td>编辑栏与消息队列</td>
+                  <td><code>[名称框 ▾] ⋮ [✕ ↑ fx]</code> 单行 26px 精准对齐（多行自动展开、<code>✕</code> 彻底清空 Lexical）；<code>/</code> 与 <code>@</code> 补全向下展开且浮于列标之上；排队消息（<code>[data-queue-dock]</code>）停靠编辑栏正下方呈 Excel 黄色信息条。</td>
+                </tr>
+                <tr>
+                  <th>7</th>
+                  <td>工作表与右侧任务窗格</td>
+                  <td>CSS 保活抽屉隐藏左侧栏实现 100% 满宽工作表；消息按合并单元格渲染、Markdown 表格直贴网格、操作栏悬停显现；右栏打开时列标与正文同步收敛零裁切；默认纯净模式隐藏第三方浮标。</td>
+                </tr>
+                <tr>
+                  <th>8</th>
+                  <td>标签栏与绿底状态栏</td>
+                  <td>双箭头 <code>◂ ▸</code> + 当前工作区会话标签 + 末尾 <code>⊕</code> + 水平滑轨；实心 <code>#217346</code> 绿底状态栏含纯白无药丸速度/缓存/上下文、<code>dsh-usage</code> 消费余额、选区计数、视图切换与真实缩放滑块。</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="install">
+        <div class="wrap">
+          <div class="section-head">
+            <h2 class="section-title">三步安装与工程契约</h2>
+            <p class="section-desc">
+              只需要 Python 3 标准库即可安装并同步校验哈希；皮肤以原生 <code>skin-manifest-v2</code> 方式挂载，切换离开或卸载时零残留。
+            </p>
+          </div>
+
+          <div class="install-grid">
+            <div class="cmd-block">
+              <div class="cmd-head">
+                <span>克隆并安装到本地 DSH（推荐）</span>
+                <button type="button" class="copy-btn" data-copy="git clone https://github.com/Jensen-Yao/dsh-deepexcel.git&#10;cd dsh-deepexcel&#10;python tools/install.py">复制命令</button>
+              </div>
+              <pre class="cmd-pre">git clone https://github.com/Jensen-Yao/dsh-deepexcel.git
+cd dsh-deepexcel
+python tools/install.py</pre>
+              <div class="cmd-note">
+                安装完成后，在 DSH 中打开 <strong>设置 → Web 扩展 → 皮肤</strong> 选择「Deepcel 工作簿」（桌面端按 <code>Ctrl+R</code> 即可刷新生效）。一律使用 <code>tools/install.py</code> 安装，以统一 LF 换行并写入 <code>dsh-market.provenance.json</code> 信任哈希，避免 Windows CRLF 导致 hooks 被皮肤中心拒绝。
+              </div>
+            </div>
+
+            <div class="ledger" aria-label="技术与质量契约">
+              <div class="ledger-row">
+                <span class="ledger-k">当前版本</span>
+                <span class="ledger-v is-mono">3.2.0 (skinManifestVersion: 2)</span>
+              </div>
+              <div class="ledger-row">
+                <span class="ledger-k">契约接口</span>
+                <span class="ledger-v is-mono">x-org.linxin666.skin-center/v1alpha1</span>
+              </div>
+              <div class="ledger-row">
+                <span class="ledger-k">适用端</span>
+                <span class="ledger-v">DSH Web 与 Windows / macOS 桌面端</span>
+              </div>
+              <div class="ledger-row">
+                <span class="ledger-k">CSS 安全检查</span>
+                <span class="ledger-v">transformSkinCss 0 违规 / 0 告警</span>
+              </div>
+              <div class="ledger-row">
+                <span class="ledger-k">滚动与布局性能</span>
+                <span class="ledger-v">120fps 滚轮直通 + 6 阶段批处理读写</span>
+              </div>
+              <div class="ledger-row">
+                <span class="ledger-k">自动化回归门禁</span>
+                <span class="ledger-v is-mono">node tools/smoke.mjs (6/6)</span>
+              </div>
+              <div class="ledger-row">
+                <span class="ledger-k">开源协议</span>
+                <span class="ledger-v">BSD-3-Clause（零微软素材）</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
     </main>
 
-    <footer>Deepcel · 原皮肤 Small-tailqwq/dsh-deepcel · 2.0 重写 Jensen-Yao · BSD-3-Clause</footer>
+    <footer class="footer">
+      <div class="footer-inner">
+        <span>就绪 — Deepcel 工作簿 3.2（独立社区项目，与 Microsoft 无关联，不含任何 Microsoft 代码、图标或字体）</span>
+        <div class="footer-links">
+          <a href="https://github.com/Jensen-Yao/dsh-deepexcel" target="_blank" rel="noopener">GitHub 仓库</a>
+          <a href="https://github.com/Jensen-Yao/dsh-deepexcel/blob/master/README.md" target="_blank" rel="noopener">使用文档</a>
+          <a href="https://github.com/Jensen-Yao/dsh-deepexcel/blob/master/LICENSE" target="_blank" rel="noopener">BSD-3-Clause</a>
+        </div>
+      </div>
+    </footer>
+
+    <script>
+      (() => {
+        /* 1. Page Theme Toggle (syncs nicely with system preference) */
+        const html = document.documentElement;
+        const themeBtn = document.getElementById('pageThemeBtn');
+        const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        const setPageTheme = (dark) => {
+          if (dark) {
+            html.setAttribute('data-theme', 'dark');
+            themeBtn.textContent = '浅色外观';
+          } else {
+            html.removeAttribute('data-theme');
+            themeBtn.textContent = '深色外观';
+          }
+        };
+        setPageTheme(prefersDark);
+        themeBtn.addEventListener('click', () => {
+          setPageTheme(html.getAttribute('data-theme') !== 'dark');
+        });
+
+        /* 2. Interactive Light/Dark Split Curtain + Sheet Mode Tabs + Hotspot Pins */
+        const stage = document.getElementById('compareStage');
+        const divider = document.getElementById('compareDivider');
+        const stageCoord = document.getElementById('stageCoord');
+        const stageReadout = document.getElementById('stageReadout');
+        const pinToggle = document.getElementById('pinToggle');
+        const stagePins = document.getElementById('stagePins');
+        const modeTabs = [...document.querySelectorAll('.sheet-tab')];
+        let splitPct = 52;
+        let draggingSplit = false;
+
+        const setSplit = (pct) => {
+          splitPct = Math.max(4, Math.min(96, Math.round(pct)));
+          stage.style.setProperty('--split', `${splitPct}%`);
+          divider.setAttribute('aria-valuenow', String(splitPct));
+        };
+
+        const setStageMode = (mode) => {
+          modeTabs.forEach((b) => {
+            const on = b.dataset.mode === mode;
+            b.classList.toggle('is-active', on);
+            b.setAttribute('aria-selected', String(on));
+          });
+          if (mode === 'light') {
+            stage.classList.add('is-single');
+            stage.style.setProperty('--split', '100%');
+            stageCoord.textContent = 'Sheet1';
+            stageReadout.innerHTML = '<strong>浅色白色主题</strong>纯白功能区、实心 #217346 绿底文件栏与状态栏、72×19px 零漂移网格';
+          } else if (mode === 'dark') {
+            stage.classList.add('is-single');
+            stage.style.setProperty('--split', '0%');
+            stageCoord.textContent = 'Sheet2';
+            stageReadout.innerHTML = '<strong>深色主题</strong>暗灰功能区、自适应高对比多色 SVG 图标与 #185C37 深绿状态栏';
+          } else {
+            stage.classList.remove('is-single');
+            setSplit(splitPct);
+            stageCoord.textContent = 'B5:L17';
+            stageReadout.innerHTML = '<strong>实机双色对比</strong>拖动绿色分屏滑块，或点击底部工作表标签切换浅色/深色与席位标注';
+          }
+        };
+
+        modeTabs.forEach((btn) => btn.addEventListener('click', () => setStageMode(btn.dataset.mode)));
+
+        const updateFromClientX = (clientX) => {
+          const rect = stage.getBoundingClientRect();
+          if (rect.width <= 0) return;
+          setSplit(((clientX - rect.left) / rect.width) * 100);
+        };
+
+        divider.addEventListener('pointerdown', (e) => {
+          draggingSplit = true;
+          divider.setPointerCapture?.(e.pointerId);
+          e.preventDefault();
+        });
+        stage.addEventListener('pointerdown', (e) => {
+          if (stage.classList.contains('is-single') || e.target.closest('.pin')) return;
+          draggingSplit = true;
+          updateFromClientX(e.clientX);
+        });
+        window.addEventListener('pointermove', (e) => {
+          if (!draggingSplit) return;
+          updateFromClientX(e.clientX);
+        });
+        window.addEventListener('pointerup', () => {
+          draggingSplit = false;
+        });
+        divider.addEventListener('keydown', (e) => {
+          if (e.key === 'ArrowLeft') setSplit(splitPct - 4);
+          else if (e.key === 'ArrowRight') setSplit(splitPct + 4);
+        });
+
+        pinToggle.addEventListener('click', () => {
+          const next = pinToggle.getAttribute('aria-pressed') !== 'true';
+          pinToggle.setAttribute('aria-pressed', String(next));
+          pinToggle.textContent = next ? '隐藏席位标注' : '显示席位标注';
+          stagePins.hidden = !next;
+          if (next) {
+            setStageMode('light');
+            const firstPin = stagePins.querySelector('.pin');
+            if (firstPin) firstPin.click();
+          }
+        });
+
+        stagePins.addEventListener('click', (e) => {
+          const pin = e.target.closest('.pin');
+          if (!pin) return;
+          stagePins.querySelectorAll('.pin').forEach((p) => p.classList.toggle('is-active', p === pin));
+          stageCoord.textContent = pin.dataset.coord;
+          stageReadout.innerHTML = `<strong>${pin.dataset.title}</strong>${pin.dataset.desc}`;
+        });
+
+        /* 3. Interactive Mini-Excel Sandbox (Real Zoom + Font + Drag Selection) */
+        const miniSheet = document.getElementById('miniSheet');
+        const miniName = document.getElementById('miniName');
+        const miniFormulaVal = document.getElementById('miniFormulaVal');
+        const miniCount = document.getElementById('miniCount');
+        const miniZoom = document.getElementById('miniZoom');
+        const miniZoomVal = document.getElementById('miniZoomVal');
+        const miniFontSelect = document.getElementById('miniFontSelect');
+        const miniSizeSelect = document.getElementById('miniSizeSelect');
+
+        const COLS = 6;
+        const ROWS = 7;
+        const COL_NAMES = ['A', 'B', 'C', 'D', 'E', 'F'];
+        const FONT_MAP = {
+          dengxian: "'DengXian', '等线', 'Microsoft YaHei UI', sans-serif",
+          yahei: "'Microsoft YaHei UI', 'Microsoft YaHei', sans-serif",
+          songti: "'SimSun', '宋体', serif",
+          mono: "'Cascadia Mono', 'Consolas', monospace",
+        };
+        const DATA = [
+          ['部门', 'Q4 预算', '实际支出', '差异', '执行率', '状态'],
+          ['云基础设施', '420.0', '449.4', '+29.4', '107.0%', '超支预警'],
+          ['研发工程', '520.0', '512.8', '-7.2', '98.6%', '正常受控'],
+          ['市场增长', '340.0', '321.5', '-18.5', '94.6%', '正常受控'],
+          ['职能运营', '200.0', '162.5', '-37.5', '81.3%', '采购节流'],
+          ['合计', '1,480.0', '1,446.2', '-33.8', '97.7%', '整体达标'],
+          ['', '', '', '', '', ''],
+        ];
+
+        const selBox = document.createElement('div');
+        selBox.className = 'mini-sel-box';
+        let sel = { c0: 1, c1: 3, r0: 1, r1: 3 };
+        let anchor = null;
+
+        const buildMiniGrid = () => {
+          miniSheet.replaceChildren();
+          const corner = document.createElement('div');
+          corner.className = 'mini-corner';
+          miniSheet.append(corner);
+          for (let c = 0; c < COLS; c += 1) {
+            const ch = document.createElement('div');
+            ch.className = 'mini-ch';
+            ch.dataset.c = String(c);
+            ch.textContent = COL_NAMES[c];
+            miniSheet.append(ch);
+          }
+          for (let r = 0; r < ROWS; r += 1) {
+            const rh = document.createElement('div');
+            rh.className = 'mini-rh';
+            rh.dataset.r = String(r);
+            rh.textContent = String(r + 1);
+            miniSheet.append(rh);
+            for (let c = 0; c < COLS; c += 1) {
+              const cell = document.createElement('div');
+              const val = DATA[r][c];
+              const isNum = r > 0 && c >= 1 && c <= 4 && val !== '';
+              cell.className = `mini-cell${r === 0 ? ' is-head' : ''}${isNum ? ' is-num' : ''}`;
+              cell.dataset.r = String(r);
+              cell.dataset.c = String(c);
+              cell.textContent = val;
+              miniSheet.append(cell);
+            }
+          }
+          miniSheet.append(selBox);
+        };
+
+        let miniColW = 86;
+        let miniRowH = 28;
+        const syncMiniSelection = () => {
+          const isSingle = sel.c0 === sel.c1 && sel.r0 === sel.r1;
+          const label = isSingle
+            ? `${COL_NAMES[sel.c0]}${sel.r0 + 1}`
+            : `${COL_NAMES[sel.c0]}${sel.r0 + 1}:${COL_NAMES[sel.c1]}${sel.r1 + 1}`;
+          miniName.textContent = label;
+          const rows = sel.r1 - sel.r0 + 1;
+          const cols = sel.c1 - sel.c0 + 1;
+          miniCount.textContent = isSingle ? '就绪' : `计数: ${rows}×${cols}`;
+          const firstVal = DATA[sel.r0]?.[sel.c0] || '(空白单元格)';
+          miniFormulaVal.textContent = isSingle ? firstVal : `已选区域 ${label} · 起始单元格：${firstVal}`;
+
+          selBox.style.left = `${34 + sel.c0 * miniColW}px`;
+          selBox.style.top = `${miniRowH + sel.r0 * miniRowH}px`;
+          selBox.style.width = `${cols * miniColW}px`;
+          selBox.style.height = `${rows * miniRowH}px`;
+
+          miniSheet.querySelectorAll('.mini-ch').forEach((n) => {
+            const c = Number(n.dataset.c);
+            n.classList.toggle('is-active', c >= sel.c0 && c <= sel.c1);
+          });
+          miniSheet.querySelectorAll('.mini-rh').forEach((n) => {
+            const r = Number(n.dataset.r);
+            n.classList.toggle('is-active', r >= sel.r0 && r <= sel.r1);
+          });
+          miniSheet.querySelectorAll('.mini-cell').forEach((n) => {
+            const c = Number(n.dataset.c);
+            const r = Number(n.dataset.r);
+            n.classList.toggle('is-in-range', !isSingle && c >= sel.c0 && c <= sel.c1 && r >= sel.r0 && r <= sel.r1);
+          });
+        };
+
+        const applyMiniMetrics = () => {
+          const zoom = Number(miniZoom.value) / 100;
+          const basePt = Number(miniSizeSelect.value);
+          miniColW = Math.round(86 * zoom);
+          miniRowH = Math.round(28 * zoom);
+          const px = Math.round(basePt * 1.15 * zoom * 10) / 10;
+          miniSheet.style.setProperty('--m-col-w', `${miniColW}px`);
+          miniSheet.style.setProperty('--m-row-h', `${miniRowH}px`);
+          miniSheet.style.setProperty('--m-font-size', `${px}px`);
+          miniSheet.style.setProperty('--m-font', FONT_MAP[miniFontSelect.value]);
+          miniZoomVal.textContent = `${miniZoom.value}%`;
+          syncMiniSelection();
+        };
+
+        buildMiniGrid();
+        applyMiniMetrics();
+
+        miniSheet.addEventListener('pointerdown', (e) => {
+          const cell = e.target.closest('.mini-cell');
+          if (!cell) return;
+          const c = Number(cell.dataset.c);
+          const r = Number(cell.dataset.r);
+          anchor = { c, r };
+          sel = { c0: c, c1: c, r0: r, r1: r };
+          syncMiniSelection();
+        });
+        miniSheet.addEventListener('pointermove', (e) => {
+          if (!anchor) return;
+          const cell = e.target.closest('.mini-cell');
+          if (!cell) return;
+          const c = Number(cell.dataset.c);
+          const r = Number(cell.dataset.r);
+          sel = {
+            c0: Math.min(anchor.c, c),
+            c1: Math.max(anchor.c, c),
+            r0: Math.min(anchor.r, r),
+            r1: Math.max(anchor.r, r),
+          };
+          syncMiniSelection();
+        });
+        window.addEventListener('pointerup', () => {
+          anchor = null;
+        });
+
+        miniZoom.addEventListener('input', applyMiniMetrics);
+        miniFontSelect.addEventListener('change', applyMiniMetrics);
+        miniSizeSelect.addEventListener('change', applyMiniMetrics);
+
+        /* 4. Copy Install Command Button */
+        document.querySelectorAll('.copy-btn').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const cmd = btn.getAttribute('data-copy') || '';
+            try {
+              await navigator.clipboard.writeText(cmd);
+              const old = btn.textContent;
+              btn.textContent = '已复制';
+              setTimeout(() => {
+                btn.textContent = old;
+              }, 1800);
+            } catch {
+              btn.textContent = '请手动复制';
+            }
+          });
+        });
+
+        /* 5. Active nav tab highlight on scroll */
+        const navLinks = [...document.querySelectorAll('.nav-tab')];
+        const sections = navLinks.map((a) => document.querySelector(a.getAttribute('href'))).filter(Boolean);
+        const onScrollNav = () => {
+          const y = window.scrollY + 120;
+          let activeId = sections[0]?.id;
+          for (const sec of sections) {
+            if (sec.offsetTop <= y) activeId = sec.id;
+          }
+          navLinks.forEach((a) => a.classList.toggle('is-current', a.getAttribute('href') === `#${activeId}`));
+        };
+        window.addEventListener('scroll', onScrollNav, { passive: true });
+      })();
+    </script>
   </body>
 </html>

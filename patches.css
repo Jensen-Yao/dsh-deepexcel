@@ -1,31 +1,84 @@
 /*
- * Deepcel Workbook — patches to the native dsh surface.
+ * Deepcel Workbook — native DSH surface patches.
  *
- * skin.css styles the chrome that hooks.mjs builds; this file changes the
- * app itself, and only while the hooks are running: every rule is gated on
- * body[data-xl-workbook], which apply() sets and cleanup removes, so a skin
- * switch leaves no trace.
- *
- * Three things happen here:
- *  1. the frame is inset by the chrome height (the app recomputes its own
- *     grid rows when the padding changes);
- *  2. the conversation becomes the worksheet: gridlines, row gutter, and
- *     message blocks as opaque "merged cells";
- *  3. the native controls that hooks.mjs docks ([data-xl-dock]) are restyled
- *     for the place they now sit in.
+ * Every rule is gated on body[data-xl-workbook] so switching away leaves zero
+ * trace. Uses semantic data-* attributes wherever possible to stay resilient
+ * across DSH frontend builds.
  */
 
 /* ------------------------------------------------------------------ */
-/* 1. Shell geometry                                                   */
+/* 1. Shell geometry, Windows desktop WCO & full-width CSS sidebar     */
 /* ------------------------------------------------------------------ */
 
 body[data-xl-workbook] [data-dsh-frame] {
-  padding-top: var(--xl-frame-top) !important;
+  padding-top: var(--xl-frame-top-total) !important;
   padding-bottom: var(--xl-frame-bottom) !important;
+  background: var(--xl-sheet) !important;
 }
 
-/* The native session header is replaced by the title bar; its buttons are
-   docked out by hooks.mjs, so it only needs to stop taking space. */
+/* Windows desktop frameless titlebar: drop rounded corner on center pane and
+   neutralize native top drag overlay so our Excel titlebar owns dragging. */
+body[data-xl-workbook] [data-dsh-surface='conversation'],
+body[data-xl-workbook] [data-pane='conversation'] {
+  border-radius: 0 !important;
+  border-left: 0 !important;
+  background: var(--xl-sheet) !important;
+}
+
+/* Keep-alive CSS sidebar drawer:
+   - Closed: 0px column width & visibility:hidden so worksheet fills 100% on
+     both Web (zero 56px rail) and Desktop, while sidebar DOM stays mounted so
+     top-right Account, Sheet Tabs, Add-ins & dsh-usage remain live!
+   - Open: slides out cleanly as an Excel Navigation Pane drawer. */
+body[data-xl-workbook][data-xl-drawer='closed'] [data-dsh-frame] {
+  grid-template-columns: 0px minmax(0, 1fr) auto !important;
+}
+
+body[data-xl-workbook][data-xl-drawer='closed'] [data-dsh-surface='sidebar'],
+body[data-xl-workbook][data-xl-drawer='closed'] [data-pane='sidebar'] {
+  width: 0 !important;
+  min-width: 0 !important;
+  max-width: 0 !important;
+  border: 0 !important;
+  overflow: visible !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+/* Docked controls (e.g. top-right Account) and native modal dialogs inside the
+   sidebar MUST stay visible & interactive even while the drawer is closed.
+   NOTE: Never apply pointer-events:auto to [data-xl-dock] * because children
+   like [data-composer-placeholder] rely on pointer-events:none! */
+body[data-xl-workbook] [data-xl-dock],
+body[data-xl-workbook] [role='dialog'],
+body[data-xl-workbook] [role='menu'],
+body[data-xl-workbook] [data-radix-popper-content-wrapper] {
+  visibility: visible !important;
+  pointer-events: auto !important;
+}
+
+body[data-xl-workbook][data-xl-drawer='open'] [data-dsh-frame] {
+  grid-template-columns: 0px minmax(0, 1fr) auto !important;
+}
+
+body[data-xl-workbook][data-xl-drawer='open'] [data-pane='sidebar'] {
+  position: fixed !important;
+  box-sizing: border-box !important;
+  top: var(--xl-frame-top) !important;
+  bottom: var(--xl-frame-bottom) !important;
+  left: 0 !important;
+  width: 280px !important;
+  min-width: 280px !important;
+  max-width: 280px !important;
+  z-index: 15 !important;
+  visibility: visible !important;
+  pointer-events: auto !important;
+  background: var(--xl-tabbar) !important;
+  border-right: 1px solid var(--xl-head-edge) !important;
+  box-shadow: 4px 0 18px rgba(0, 0, 0, 0.14) !important;
+}
+
+/* Collapse native session header; its controls are docked into our titlebar. */
 body[data-xl-workbook] :is([data-phase='hero'], [data-phase='active'], [data-phase='settling']) > div > header {
   flex: 0 0 0 !important;
   height: 0 !important;
@@ -35,9 +88,11 @@ body[data-xl-workbook] :is([data-phase='hero'], [data-phase='active'], [data-pha
   overflow: hidden !important;
 }
 
-/* Room for the row-number gutter. */
+/* Room for the row-number gutter; keep conversation root transparent so
+   leftmost row headers (1, 2, 3...) are NEVER occluded on Hero or Active! */
 body[data-xl-workbook] :is([data-phase='hero'], [data-phase='active'], [data-phase='settling']) {
   padding-left: var(--xl-row-head);
+  background: transparent !important;
 }
 
 body[data-xl-workbook][data-xl-headings='off'] :is([data-phase='hero'], [data-phase='active'], [data-phase='settling']) {
@@ -45,7 +100,57 @@ body[data-xl-workbook][data-xl-headings='off'] :is([data-phase='hero'], [data-ph
 }
 
 /* ------------------------------------------------------------------ */
-/* 2. Worksheet                                                        */
+/* 2. Hide DeepSeek brand marks & stray chat chrome                    */
+/* ------------------------------------------------------------------ */
+
+body[data-xl-workbook] [data-home-whale],
+body[data-xl-workbook] [data-slot='shell.leading'],
+body[data-xl-workbook] [data-slot='sidebar.brand.mark'],
+body[data-xl-workbook] [data-slot='sidebar.brand.name'],
+body[data-xl-workbook] [data-slot='conversation.hero.brand.mark'],
+body[data-xl-workbook] [data-xl-hero-brand] {
+  display: none !important;
+}
+
+/* Windows Desktop Electron preload injects <div data-windows-menu> ("应用 / 编辑")
+   at top-left (left: 48px, z-index: 1100), overlapping Excel's Quick Access Toolbar.
+   Hide visually while keeping its Shadow DOM button alive for Backstage -> 应用菜单. */
+body[data-xl-workbook] [data-windows-menu] {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+/* Style floating "scroll to bottom" button as a sharp 0px Excel jump square. */
+body[data-xl-workbook] button[aria-label='回到底部'],
+body[data-xl-workbook] button[aria-label='Back to bottom'] {
+  width: 28px !important;
+  height: 28px !important;
+  min-width: 28px !important;
+  min-height: 28px !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+  border: 1px solid var(--xl-field-line) !important;
+  background: var(--xl-bg) !important;
+  color: var(--xl-ink-soft) !important;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12) !important;
+}
+
+body[data-xl-workbook] button[aria-label='回到底部']:hover,
+body[data-xl-workbook] button[aria-label='Back to bottom']:hover {
+  background: var(--xl-hover) !important;
+  border-color: var(--xl-green) !important;
+  color: var(--xl-green-bright) !important;
+}
+
+/* Hide floating left TurnNavigator dashes (the stray horizontal bar in Col A). */
+body[data-xl-workbook] [data-conversation-scroll] nav[aria-label] {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+/* ------------------------------------------------------------------ */
+/* 3. Worksheet grid, cellized messages & Excel tables                 */
 /* ------------------------------------------------------------------ */
 
 body[data-xl-workbook] [data-conversation-scroll] {
@@ -53,160 +158,776 @@ body[data-xl-workbook] [data-conversation-scroll] {
   background-image:
     linear-gradient(to right, var(--xl-grid) 1px, transparent 1px),
     linear-gradient(to bottom, var(--xl-grid) 1px, transparent 1px);
-  background-size: 64px 20px;
-  background-position: 0 var(--xl-phase);
-  /* The app reserves the composer's height at the end of the scroll content;
-     the composer lives in the formula bar now. */
+  background-size: var(--xl-col-w) var(--xl-row-h);
+  background-position: -1px var(--xl-phase, 0px);
   --dsh-composer-height: 0px !important;
-}
-
-body[data-xl-workbook] [data-phase='hero'] [data-conversation-scroll] {
-  background-color: transparent;
 }
 
 body[data-xl-workbook][data-xl-grid='off'] [data-conversation-scroll] {
   background-image: none;
 }
 
-/* Message blocks: opaque cells so gridlines never run through text. */
-body[data-xl-workbook] [data-chat-flow-kind] {
-  background-color: var(--xl-sheet);
+body[data-xl-workbook] [data-chat-flow] {
+  font-family: var(--xl-font-grid) !important;
+  font-size: var(--xl-body-size, 13px) !important;
+}
+
+/* Merged-cell styling for non-empty chat messages */
+body[data-xl-workbook][data-xl-cell-mode='cell'] [data-chat-flow-kind]:not(:empty):not([data-chat-flow-kind='turn-tail']):not([data-chat-flow-kind='turn-trigger']) {
+  position: relative;
+  background-color: var(--xl-sheet) !important;
+  border: 1px solid var(--xl-cell-border) !important;
+  border-radius: 0 !important;
+  padding: 6px 12px !important;
+  margin-bottom: var(--xl-row-h) !important;
+  box-shadow: none !important;
+}
+
+body[data-xl-workbook][data-xl-cell-mode='reading'] [data-chat-flow-kind]:not(:empty):not([data-chat-flow-kind='turn-tail']):not([data-chat-flow-kind='turn-trigger']) {
+  position: relative;
+  background-color: var(--xl-sheet) !important;
+  border: 1px solid var(--xl-border-soft) !important;
+  border-radius: 2px !important;
+  padding: 10px 16px !important;
+  margin-bottom: 14px !important;
+}
+
+/* Turn-trigger & empty flow items stay borderless */
+body[data-xl-workbook] [data-chat-flow-kind]:empty,
+body[data-xl-workbook] [data-chat-flow-kind='turn-trigger'] {
+  border: 0 !important;
+  background: transparent !important;
+  padding: 0 !important;
+}
+
+/* Floating aside summary/chart card (环境 / 上下文 / 增量):
+   style as a crisp 0px-radius embedded Excel chart box! */
+body[data-xl-workbook] [data-conversation-scroll] [data-slot='conversation.chat.aside'] > *,
+body[data-xl-workbook] [data-conversation-scroll] aside,
+body[data-xl-workbook] [data-conversation-scroll] aside > * {
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+body[data-xl-workbook] [data-conversation-scroll] [data-slot='conversation.chat.aside'] > div {
+  border: 1px solid var(--xl-cell-border) !important;
+  background: var(--xl-sheet) !important;
+}
+
+/* User prompt cell: subtle Excel tint + optional top-right red comment triangle */
+body[data-xl-workbook] [data-chat-flow-kind='user'] {
+  background-color: var(--xl-user-bg) !important;
+  border-color: var(--xl-user-border) !important;
+}
+
+body[data-xl-workbook][data-xl-comment='on'] [data-chat-flow-kind='user']::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 7px;
+  height: 7px;
+  background: linear-gradient(to bottom left, #d83b01 0 49%, transparent 50%);
+  pointer-events: none;
+}
+
+/* Strip rounded chat bubble chrome inside user/assistant blocks */
+body[data-xl-workbook] [data-chat-flow-kind='user'] > div,
+body[data-xl-workbook] [data-chat-flow-kind='user'] [data-dsh-part='message-body'] {
+  background: transparent !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+/* Keep turn-process compact like Excel outline grouping (scales with zoom) */
+body[data-xl-workbook] [data-chat-flow-kind='turn-process'] {
+  background-color: var(--xl-tabbar) !important;
+  border-color: var(--xl-border) !important;
+  padding: 4px 10px !important;
+  margin-bottom: 4px !important;
+  font-size: var(--xl-table-size, 12px) !important;
+}
+
+/* Hover-only message tail actions & timestamps so static view stays pure Excel */
+body[data-xl-workbook][data-xl-actions='hover'] [data-chat-flow-kind='turn-tail'] {
+  border: 0 !important;
+  background: transparent !important;
+  padding: 0 4px !important;
+  margin-top: calc(-1 * var(--xl-row-h) + 2px) !important;
+  margin-bottom: 8px !important;
+  opacity: 0;
+  transition: opacity 0.14s ease;
+}
+
+body[data-xl-workbook][data-xl-actions='hover'] [data-chat-flow-kind='turn-tail']:hover,
+body[data-xl-workbook][data-xl-actions='hover'] [data-chat-flow-kind]:hover + [data-chat-flow-kind='turn-tail'] {
+  opacity: 1;
+}
+
+/* Compact spreadsheet typography inside assistant & user cells —
+   explicitly scale ALL inner Markdown elements so Zoom & Font/Size are 100% real! */
+body[data-xl-workbook] [data-chat-flow] :is(p, li, blockquote, dd, dt),
+body[data-xl-workbook] [data-dsh-part='message-body'],
+body[data-xl-workbook] [data-streaming] {
+  font-family: var(--xl-font-grid) !important;
+  font-size: var(--xl-body-size, 13px) !important;
+  line-height: 1.55 !important;
+}
+
+body[data-xl-workbook] [data-chat-flow] :is(h1, h2, h3, h4) {
+  font-family: var(--xl-font-grid) !important;
+}
+
+body[data-xl-workbook] [data-chat-flow] h1 { font-size: calc(var(--xl-body-size, 13px) * 1.28) !important; margin: 0.45em 0 0.3em !important; }
+body[data-xl-workbook] [data-chat-flow] h2 { font-size: calc(var(--xl-body-size, 13px) * 1.16) !important; margin: 0.4em 0 0.25em !important; }
+body[data-xl-workbook] [data-chat-flow] h3 { font-size: calc(var(--xl-body-size, 13px) * 1.08) !important; margin: 0.35em 0 0.2em !important; }
+
+/* Authentic Excel grid styling for Markdown tables inside chat */
+body[data-xl-workbook] [data-chat-flow] table {
+  border-collapse: collapse !important;
+  border-radius: 0 !important;
+  width: 100%;
+  font-family: var(--xl-font-grid) !important;
+  font-size: var(--xl-table-size, 12.2px) !important;
+}
+
+body[data-xl-workbook] [data-chat-flow] th,
+body[data-xl-workbook] [data-chat-flow] td {
+  border: 1px solid var(--xl-grid) !important;
+  padding: 2px 8px !important;
+  border-radius: 0 !important;
+  font-family: var(--xl-font-grid) !important;
+  font-size: var(--xl-table-size, 12.2px) !important;
+}
+
+body[data-xl-workbook] [data-chat-flow] th {
+  background: var(--xl-table-head) !important;
+  font-weight: 600;
+}
+
+body[data-xl-workbook] [data-chat-flow] pre {
+  border: 1px solid var(--xl-border) !important;
+  border-radius: 0 !important;
+  font-size: var(--xl-code-size, 11.7px) !important;
+}
+
+body[data-xl-workbook] [data-chat-flow] :not(pre) > code {
+  border-radius: 0 !important;
+  border: 1px solid var(--xl-grid) !important;
+  padding: 0 4px !important;
+  font-family: Consolas, 'Cascadia Mono', monospace !important;
+  font-size: var(--xl-code-size, 11.7px) !important;
+}
+
+body[data-xl-workbook] [data-chat-flow] a {
+  color: #0563c1 !important;
+  text-decoration: underline !important;
+}
+
+body[data-xl-workbook][data-ds-dark-theme] [data-chat-flow] a {
+  color: #6ba4f5 !important;
 }
 
 body[data-xl-workbook] [data-phase='hero'] [data-chat-flow-kind] {
-  background-color: transparent;
-}
-
-body[data-xl-workbook] [data-chat-flow] {
-  zoom: var(--xl-zoom);
+  background-color: transparent !important;
+  border: 0 !important;
 }
 
 /* ------------------------------------------------------------------ */
-/* 3. Docked native controls                                           */
+/* 4. Decoupled composer seat (0px when idle; holds Approval/Todo)     */
 /* ------------------------------------------------------------------ */
 
-[data-xl-dock] {
-  pointer-events: auto;
+body[data-xl-workbook] [data-composer-seat] {
+  background: transparent !important;
+  min-height: 0 !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  /* Critical: drop will-change:transform so position:fixed docks (composer,
+     mode, models, send, queue) anchor to the viewport instead of getting
+     clipped by [data-conversation-scroll]'s overflow-y:auto on active chats! */
+  will-change: auto !important;
+  transform: none !important;
+  contain: none !important;
 }
 
-/* Composer: whatever wrappers sit between the docked node and the card, stretch
-   them over the formula input (never anything inside the card), and drop the
-   floating-card look. */
-[data-xl-dock='composer'] div:not([data-composer-card]):not([data-composer-card] *) {
+body[data-xl-workbook] [data-approval-key],
+body[data-xl-workbook] [data-question-key] > section,
+body[data-xl-workbook] [data-testid='todo-panel'],
+body[data-xl-workbook] [data-goal-bar] {
+  border: 1px solid var(--xl-green) !important;
+  border-radius: 0 !important;
+  background: var(--xl-sheet) !important;
+  box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.08) !important;
+}
+
+/* ------------------------------------------------------------------ */
+/* 5. Docked native controls                                           */
+/* ------------------------------------------------------------------ */
+
+/* Formula Bar Composer Card (single-line 24px crisp Excel input) */
+body[data-xl-workbook] [data-xl-dock='composer'] {
   width: 100% !important;
   max-width: none !important;
   margin: 0 !important;
-  padding-left: 0 !important;
-  padding-right: 0 !important;
-}
-
-[data-xl-dock='composer'] [data-composer-card] {
-  width: 100% !important;
-  max-width: none !important;
-  margin: 0 !important;
-  min-height: 42px !important;
-  justify-content: center !important;
-  padding: 2px 8px !important;
-  gap: 4px !important;
+  min-height: 24px !important;
+  padding: 0 6px !important;
+  gap: 0 !important;
   border: 0 !important;
   border-radius: 0 !important;
   box-shadow: none !important;
   background: transparent !important;
+  font-size: 12.5px !important;
+  line-height: 18px !important;
+  justify-content: center !important;
 }
 
-[data-xl-dock='composer'] [data-composer-card] > * {
+body[data-xl-workbook] [data-xl-dock='composer'] > * {
   margin: 0 !important;
 }
 
-/* The tool row is empty while every control is docked elsewhere: drop its
-   height so the text sits centered in the formula box, and bring it back as
-   soon as one control returns to it (data-xl-parked). */
-[data-xl-dock='composer'] [data-composer-card] > [class*='row']:not(:has([data-xl-dock]:not([data-xl-parked]))) {
+/* Collapse the tool row completely whenever zero controls are parked inside it
+   (all buttons are docked out via position:fixed). Brings it back automatically
+   if the ribbon is collapsed and a control parks back into the composer. */
+body[data-xl-workbook] [data-xl-dock='composer'] > div:last-child:not([data-input-scroll]):not(:has([data-xl-parked])) {
   height: 0 !important;
   min-height: 0 !important;
+  max-height: 0 !important;
   padding: 0 !important;
+  margin: 0 !important;
   gap: 0 !important;
+  border: 0 !important;
+  line-height: 0 !important;
   overflow: visible !important;
 }
 
-[data-xl-dock='composer'] [data-input-scroll] {
-  height: auto !important;
-  min-height: 22px !important;
-  overflow-x: hidden !important;
-}
-
-/* The hero variant gives the editor a tall box; the formula bar wants a line. */
-[data-xl-dock='composer'] [data-composer-input] {
-  height: auto !important;
+body[data-xl-workbook] [data-xl-dock='composer'] > div:last-child:not([data-input-scroll]):not(:has([data-xl-parked])) > * {
+  height: 0 !important;
   min-height: 0 !important;
-  padding-top: 8px !important;
-  padding-bottom: 8px !important;
-}
-
-[data-xl-dock='composer'] [data-composer-placeholder] {
-  left: 8px !important;
-}
-
-/* Model cluster, permission switch: keep their native look, drop the seat
-   offsets. */
-[data-xl-dock='models'],
-[data-xl-dock='mode'] {
-  flex-wrap: nowrap;
-}
-
-[data-xl-dock='models'] > * {
+  padding: 0 !important;
   margin: 0 !important;
 }
 
-/* Title-bar buttons become quiet icon buttons on the strip. */
-[data-xl-dock='util'] button,
-[data-xl-dock='corner'] button {
+body[data-xl-workbook] [data-xl-dock='composer'] [data-input-scroll] {
+  height: auto !important;
+  min-height: 22px !important;
+  max-height: 140px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  overflow-x: hidden !important;
+}
+
+body[data-xl-workbook] [data-xl-dock='composer'] [data-input-scroll] > * {
+  min-height: 22px !important;
+}
+
+body[data-xl-workbook][data-xl-formula-expand='on'] [data-xl-dock='composer'] [data-input-scroll] {
+  min-height: 70px !important;
+}
+
+body[data-xl-workbook] [data-xl-dock='composer'] [data-composer-input] {
+  height: auto !important;
+  min-height: 22px !important;
+  padding: 2px 2px !important;
+  font: 12.5px/18px var(--xl-font-grid) !important;
+}
+
+body[data-xl-workbook] [data-xl-dock='composer'] [data-composer-input] p {
+  margin: 0 !important;
+  line-height: 18px !important;
+}
+
+body[data-xl-workbook] [data-xl-dock='composer'] [data-composer-placeholder] {
+  left: 6px !important;
+  top: 2px !important;
+  font: 12.5px/18px var(--xl-font-grid) !important;
+  color: var(--xl-ink-faint) !important;
+  pointer-events: none !important;
+}
+
+body[data-xl-workbook] [data-xl-dock='composer']:has([data-composer-overlay] [role='listbox']),
+body[data-xl-workbook] [data-xl-dock='composer']:has([data-composer-overlay] [role='menu']) {
+  z-index: 16 !important;
+}
+
+/* Drop colhead & selection clip below composer overlay ONLY when / or @ autocomplete is open
+   (rowhead stays at z-index: 9 so row numbers 1,2,3... never disappear!) */
+body[data-xl-workbook]:has([data-composer-overlay] [role='listbox']) .xl-colhead,
+body[data-xl-workbook]:has([data-composer-overlay] [role='menu']) .xl-colhead,
+body[data-xl-workbook]:has([data-composer-overlay] [role='listbox']) .xl-sheet-clip,
+body[data-xl-workbook]:has([data-composer-overlay] [role='menu']) .xl-sheet-clip {
+  z-index: 7 !important;
+}
+
+/* CRITICAL FIX: Flip / command & @ reference popups DOWNWARD from Formula Bar
+   like Excel's Formula Autocomplete dropdown (instead of covering the Ribbon)! */
+body[data-xl-workbook] [data-xl-dock='composer'] [data-composer-overlay] {
+  top: 100% !important;
+  bottom: auto !important;
+  height: 0 !important;
+  z-index: 30 !important;
+}
+
+body[data-xl-workbook] [data-xl-dock='composer'] [data-composer-overlay] div:has(> [role='listbox']),
+body[data-xl-workbook] [data-xl-dock='composer'] [data-composer-overlay] div:has(> [role='menu']) {
+  top: 6px !important;
+  bottom: auto !important;
+  border-radius: 0 !important;
+  border: 1px solid var(--xl-field-line) !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14) !important;
+  z-index: 30 !important;
+}
+
+/* Native primary Send/Stop button docked RIGHT INSIDE Formula Bar ✓ slot! */
+body[data-xl-workbook] [data-xl-dock='send'] {
+  width: 28px !important;
+  height: 24px !important;
+  min-width: 28px !important;
+  min-height: 24px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: var(--xl-green-bright) !important;
+  box-shadow: none !important;
+}
+
+body[data-xl-workbook] [data-xl-dock='send']:hover:not(:disabled) {
+  background: var(--xl-hover) !important;
+}
+
+body[data-xl-workbook] [data-xl-dock='send']:disabled {
+  color: var(--xl-ink-faint) !important;
+  opacity: 0.45 !important;
+}
+
+/* Compact inline attachment (+) and mic controls inside right of formula bar */
+body[data-xl-workbook] [data-xl-dock='add'],
+body[data-xl-workbook] [data-xl-dock='mic'],
+body[data-xl-workbook] [data-xl-dock='mic'] button {
+  height: 22px !important;
+  min-height: 22px !important;
+  border-radius: 2px !important;
+  background: transparent !important;
+  color: var(--xl-ink-faint) !important;
+  box-shadow: none !important;
+}
+
+body[data-xl-workbook] [data-xl-dock='add']:hover,
+body[data-xl-workbook] [data-xl-dock='mic'] button:hover {
+  background: var(--xl-hover) !important;
   color: var(--xl-ink) !important;
+}
+
+/* Formula-below Queued Messages styled as crisp Excel Info Bar */
+body[data-xl-workbook] [data-xl-dock='queue'] {
+  width: 100% !important;
+  max-width: none !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  font-size: 11.5px !important;
+  color: var(--xl-queue-ink) !important;
+}
+
+body[data-xl-workbook] [data-xl-dock='queue'] > div {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
+
+body[data-xl-workbook] [data-xl-dock='queue'] button {
+  height: 20px !important;
+  padding: 0 6px !important;
+  border: 1px solid var(--xl-queue-line) !important;
+  border-radius: 0 !important;
+  background: var(--xl-bg) !important;
+  color: var(--xl-queue-ink) !important;
+  font: 11px var(--xl-font) !important;
+}
+
+body[data-xl-workbook] [data-xl-dock='queue'] button:hover {
+  background: var(--xl-hover) !important;
+}
+
+/* Top-Right Microsoft Account Position: flip to "Nothing but [Avatar]"! */
+body[data-xl-workbook] [data-xl-dock='account'] {
+  display: inline-flex !important;
+  flex-direction: row-reverse !important;
+  align-items: center !important;
+  gap: 6px !important;
+  height: 26px !important;
+  min-height: 26px !important;
+  padding: 0 6px 0 8px !important;
+  border: 0 !important;
+  border-radius: 2px !important;
+  background: transparent !important;
+  color: var(--xl-ink-soft) !important;
+  font: 12px var(--xl-font) !important;
+  box-shadow: none !important;
+  width: max-content !important;
+}
+
+body[data-xl-workbook] [data-xl-dock='account']:hover {
+  background: var(--xl-hover) !important;
+  color: var(--xl-ink) !important;
+}
+
+body[data-xl-workbook] [data-xl-dock='account'] [data-avatar-status],
+body[data-xl-workbook] [data-xl-dock='account'] img {
+  width: 21px !important;
+  height: 21px !important;
+  border-radius: 50% !important;
+}
+
+/* Docked Ribbon Mode (Excel big vertical Shield button) & Model Engine
+   (Excel Font/Number grammar: Row 1 crisp full-width Combobox, Row 2 flat borderless controls) */
+body[data-xl-workbook] [data-xl-dock='mode'] {
+  display: inline-flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 3px !important;
+  min-width: 58px !important;
+  max-width: 78px !important;
+  height: 66px !important;
+  min-height: 66px !important;
+  padding: 4px 6px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: var(--xl-ink) !important;
+  font: 11.5px/1.15 var(--xl-font) !important;
+  box-shadow: none !important;
+  white-space: nowrap !important;
+}
+
+body[data-xl-workbook] [data-xl-dock='mode'] > span:first-child svg {
+  width: 22px !important;
+  height: 22px !important;
+  color: var(--xl-green-bright) !important;
+}
+
+body[data-xl-workbook] [data-xl-dock='mode'] > span:last-child {
+  margin-top: -3px !important;
+  opacity: 0.65 !important;
+  line-height: 1 !important;
+}
+
+body[data-xl-workbook] [data-xl-dock='mode'] > span:last-child svg {
+  width: 10px !important;
+  height: 10px !important;
+}
+
+body[data-xl-workbook] [data-xl-dock='mode']:hover {
+  background: var(--xl-hover) !important;
+}
+
+/* When Ribbon is collapsed and Mode/Models park back inside the Formula Bar,
+   snap them into one compact 22px horizontal tool line instead of tall vertical blocks! */
+body[data-xl-workbook] [data-xl-dock='mode'][data-xl-parked] {
+  flex-direction: row !important;
+  gap: 4px !important;
+  height: 22px !important;
+  min-height: 22px !important;
+  min-width: 0 !important;
+  max-width: 120px !important;
+  padding: 0 6px !important;
+}
+
+body[data-xl-workbook] [data-xl-dock='mode'][data-xl-parked] > span:first-child svg {
+  width: 14px !important;
+  height: 14px !important;
+}
+
+body[data-xl-workbook] [data-xl-dock='mode'][data-xl-parked] > span:last-child {
+  margin-top: 0 !important;
+}
+
+body[data-xl-workbook] [data-xl-dock='models'][data-xl-parked] {
+  flex-wrap: nowrap !important;
+  gap: 4px !important;
+}
+
+body[data-xl-workbook] [data-xl-dock='models'][data-xl-parked] .dmp-launcher {
+  order: 0 !important;
+  flex: 0 1 auto !important;
+  width: auto !important;
+}
+
+body[data-xl-workbook] [data-xl-dock='models'][data-xl-parked] .dmp-trigger {
+  width: auto !important;
+  max-width: 180px !important;
+}
+
+body[data-xl-workbook] [data-xl-dock='models'] {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  align-content: center !important;
+  row-gap: 5px !important;
+  column-gap: 2px !important;
+}
+
+/* Flatten intermediate wrapper divs so .dmp-launcher sits on Row 1 and
+   effort / team / plugin buttons align neatly on Row 2. */
+body[data-xl-workbook] [data-xl-dock='models'] > div:not(.dmp-launcher):not(.dmp-seat-effort) {
+  display: contents !important;
+}
+
+body[data-xl-workbook] [data-xl-dock='models'] .dmp-launcher {
+  order: -1 !important;
+  flex: 1 0 100% !important;
+  width: 100% !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 2px !important;
+  margin: 0 !important;
+}
+
+/* Row 1: Authentic Excel Combobox for Model selection (hide DeepSeek whale & provider suffix) */
+body[data-xl-workbook] [data-xl-dock='models'] .dmp-trigger {
+  flex: 1 1 auto !important;
+  width: 100% !important;
+  max-width: none !important;
+  height: 22px !important;
+  min-height: 22px !important;
+  padding: 0 5px 0 6px !important;
+  border: 1px solid var(--xl-field-line) !important;
+  border-radius: 0 !important;
+  background: var(--xl-bg) !important;
+  color: var(--xl-ink) !important;
+  font: 11.5px var(--xl-font) !important;
+  font-weight: 400 !important;
+  box-shadow: none !important;
+  justify-content: space-between !important;
+  gap: 4px !important;
+}
+
+body[data-xl-workbook] [data-xl-dock='models'] .dmp-trigger:hover {
+  background: var(--xl-hover) !important;
+}
+
+body[data-xl-workbook] [data-xl-dock='models'] .dmp-trigger > svg,
+body[data-xl-workbook] [data-xl-dock='models'] .dmp-trigger > span:has(> svg),
+body[data-xl-workbook] [data-xl-dock='models'] .dmp-trigger-provider {
+  display: none !important;
+}
+
+body[data-xl-workbook] [data-xl-dock='models'] .dmp-trigger-model {
+  font-weight: 400 !important;
+  color: var(--xl-ink) !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+body[data-xl-workbook] [data-xl-dock='models'] .dmp-trigger-caret {
+  margin-left: auto !important;
+  font-size: 9px !important;
+  opacity: 0.72 !important;
+  color: var(--xl-ink-soft) !important;
+}
+
+/* Row 2: Borderless flat Excel ribbon mini-controls (effort, team, quick-switch, plugins) */
+body[data-xl-workbook] [data-xl-dock='models'] .dmp-seat-effort {
+  display: inline-flex !important;
+  align-items: center !important;
+  margin: 0 !important;
+}
+
+body[data-xl-workbook] [data-xl-dock='models'] button:not(.dmp-trigger),
+body[data-xl-workbook] [data-xl-dock='workspace'],
+body[data-xl-workbook] [data-xl-dock='preset'] {
+  height: 22px !important;
+  min-height: 22px !important;
+  padding: 0 4px !important;
+  border: 1px solid transparent !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: var(--xl-ink) !important;
+  font: 11.5px var(--xl-font) !important;
+  box-shadow: none !important;
+  max-width: 140px !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+body[data-xl-workbook] [data-xl-dock='models'] button:not(.dmp-trigger):hover,
+body[data-xl-workbook] [data-xl-dock='workspace']:hover,
+body[data-xl-workbook] [data-xl-dock='preset']:hover {
+  background: var(--xl-hover) !important;
+}
+
+body[data-xl-workbook] [data-xl-dock='models'] .dmp-team-chip.is-on,
+body[data-xl-workbook] [data-xl-dock='models'] .dmp-seat-effort-btn.is-open {
+  background: var(--xl-active) !important;
+  border-color: var(--xl-field-line) !important;
+}
+
+body[data-xl-workbook] [data-xl-dock='models'] .dmp-team-chip.is-on .dmp-team-dot {
+  background: var(--xl-green-bright) !important;
+}
+
+body[data-xl-workbook] [data-xl-dock='models'] [data-dsh-plugin='liangshen'] {
+  height: 22px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  margin: 0 !important;
+}
+
+body[data-xl-workbook] [data-xl-dock='models'] [data-dsh-plugin='liangshen'] button {
+  padding: 0 4px !important;
+  gap: 3px !important;
+  font-size: 11px !important;
+}
+
+body[data-xl-workbook] [data-xl-dock='models'] [data-dsh-part='lever-track'] {
+  width: 12px !important;
+  height: 15px !important;
+  transform: scale(0.72);
+  transform-origin: center;
+}
+
+body[data-xl-workbook] [data-xl-dock='models'] [data-dsh-plugin='liangshen'] img,
+body[data-xl-workbook] [data-xl-dock='models'] [data-dsh-plugin='liangshen'] svg {
+  width: 14px !important;
+  height: 14px !important;
+  border-radius: 2px !important;
+}
+
+/* Titlebar native util/corner buttons (allow text pills like ¥10.70 to fit cleanly) */
+body[data-xl-workbook] [data-xl-dock='util'] button,
+body[data-xl-workbook] [data-xl-dock='corner'] button {
+  height: 26px !important;
+  min-width: 26px !important;
+  width: auto !important;
+  padding: 0 5px !important;
+  border-radius: 2px !important;
+  color: var(--xl-ink-soft) !important;
   background: transparent !important;
 }
 
-[data-xl-dock='util'] button:hover,
-[data-xl-dock='corner'] button:hover {
-  background: rgba(0, 0, 0, 0.06) !important;
+body[data-xl-workbook] [data-xl-dock='util'] button:hover,
+body[data-xl-workbook] [data-xl-dock='corner'] button:hover {
+  background: var(--xl-hover) !important;
+  color: var(--xl-ink) !important;
 }
 
-[data-xl-dock='util'] svg,
-[data-xl-dock='corner'] svg {
-  color: inherit;
+/* Solid #217346 Green Status Bar: wash native stats & view tabs to crisp white pure text! */
+body[data-xl-workbook] [data-xl-dock='stats'],
+body[data-xl-workbook] [data-xl-dock='stats'] * {
+  color: var(--xl-status-fg) !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  font: 11.5px var(--xl-font) !important;
 }
 
-/* View tabs in the status bar. */
-[data-xl-dock='views'] {
-  height: auto !important;
+body[data-xl-workbook] [data-xl-dock='stats'] {
+  gap: 8px !important;
+  padding: 0 4px !important;
+  height: 22px !important;
+  align-items: center !important;
+}
+
+body[data-xl-workbook] [data-xl-dock='views'] {
+  display: inline-flex !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  height: 22px !important;
+  min-height: 22px !important;
+  max-height: 22px !important;
+  padding: 0 !important;
+  margin: 0 !important;
   gap: 2px !important;
   border: 0 !important;
   background: transparent !important;
+  overflow: hidden !important;
 }
 
-[data-xl-dock='views'] button {
+body[data-xl-workbook] [data-xl-dock='views'] button {
   height: 22px !important;
-  padding: 0 10px !important;
+  min-height: 22px !important;
+  line-height: 22px !important;
+  margin: 0 !important;
+  padding: 0 8px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: rgba(255, 255, 255, 0.88) !important;
+  font: 11.5px/22px var(--xl-font) !important;
+  box-shadow: none !important;
+  white-space: nowrap !important;
+}
+
+body[data-xl-workbook] [data-xl-dock='views'] button::after,
+body[data-xl-workbook] [data-xl-dock='views'] button::before {
+  display: none !important;
+}
+
+body[data-xl-workbook] [data-xl-dock='views'] button:hover {
+  background: var(--xl-status-hover) !important;
+  color: #ffffff !important;
+}
+
+body[data-xl-workbook] [data-xl-dock='views'] button[aria-selected='true'],
+body[data-xl-workbook] [data-xl-dock='views'] button[data-state='active'] {
+  background: var(--xl-status-active) !important;
+  color: #ffffff !important;
+  font-weight: 600 !important;
+}
+
+/* ------------------------------------------------------------------ */
+/* 6. Right Sidebar / Side-Chat as Excel Right Task Pane               */
+/* ------------------------------------------------------------------ */
+
+body[data-xl-workbook] [data-rightbar-col],
+body[data-xl-workbook] [data-pane='details'],
+body[data-xl-workbook] [data-dsh-surface='details'] {
+  background: var(--xl-bg) !important;
+  border-left: 1px solid var(--xl-border) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+body[data-xl-workbook] [data-sidebar-right-panel] {
+  border-radius: 0 !important;
+  background: var(--xl-bg) !important;
+}
+
+body[data-xl-workbook] [data-sidebar-right-tab],
+body[data-xl-workbook] [data-sidebar-right-guide-entry],
+body[data-xl-workbook] [data-rightbar-col] button {
+  border-radius: 0 !important;
   font-size: 12px !important;
 }
 
-[data-xl-dock='stats'] {
-  gap: 8px !important;
-  font-size: 11.5px !important;
-}
-
 /* ------------------------------------------------------------------ */
-/* Sidebar                                                             */
+/* 7. Third-party floating overlays (Browser Watch / Desktop Pet)      */
 /* ------------------------------------------------------------------ */
 
-body[data-xl-workbook] [data-pane='sidebar'] {
-  background: var(--xl-surface);
+body[data-xl-workbook][data-xl-clean='on'] [data-dsh-bw-watch],
+body[data-xl-workbook][data-xl-clean='on'] [data-dsh-pet-root],
+body[data-xl-workbook][data-xl-clean='on'] [data-testid='pet-summon'] {
+  display: none !important;
 }
 
-body[data-xl-workbook] [role='tree'] [class*='sessionRow'][aria-selected='true'] {
-  background: var(--xl-head-active) !important;
+body[data-xl-workbook][data-xl-clean='off'] [data-dsh-bw-watch],
+body[data-xl-workbook][data-xl-clean='off'] [data-dsh-pet-root] {
+  bottom: calc(var(--xl-frame-bottom) + 10px) !important;
 }
 
-body[data-xl-workbook] [role='tree'] [class*='sessionRow'][aria-selected='true'] > [class*='title'] {
+/* Sidebar drawer selected row accent */
+body[data-xl-workbook] [role='tree'] [role='treeitem'][aria-selected='true'] {
+  background: var(--xl-green-tint) !important;
   color: var(--xl-ink) !important;
   font-weight: 600;
 }

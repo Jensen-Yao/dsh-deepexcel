@@ -5,8 +5,8 @@
   "name": "Deepcel 工作簿",
   "nameEn": "Deepcel Workbook",
   "author": "Small-tailqwq",
-  "tagline": "Excel 工作簿界面 · 编辑栏输入 · 功能区切换模型",
-  "description": "把 DeepSeek Harness WebUI 变成一张 Excel 工作表：标题栏、功能区选项卡、白色圆角功能区卡片、编辑栏、列标行号、工作表标签和状态栏，外观对照 Microsoft 365「白色」主题。原生输入框停靠在编辑栏，模型 / 推理档位 / 权限模式常驻功能区，会话成为工作表标签，所有原生控件的菜单、快捷键与状态都原样保留。",
+  "tagline": "简体中文 Excel 工作簿界面 · 满宽网格 · 编辑栏输入 · 全席位归位",
+  "description": "按本机简体中文版 Microsoft Excel（白色与暗色主题）实测像素 1:1 打造的 DeepSeek Harness 工作簿皮肤：实心 #217346 绿底「文件」与状态栏、完整 7 组彩色「开始」功能区、居中「会话名 - Excel」点击即搜索、右上角微软账户席位停靠、单行紧凑 [✕ ↑ fx] 编辑栏与向下展开的公式联想、编辑栏下方待执行队列信息条、72×19px 满宽网格与单元格化正文、双箭头工作表标签与真实可拖动字号缩放滑块，兼容 Web 与 Windows 无边框桌面端。",
   "tags": [
     "deepcel",
     "excel",
@@ -15,9 +15,9 @@
     "ribbon",
     "productivity"
   ],
-  "accent": "#107C41",
+  "accent": "#217346",
   "order": 6,
-  "version": "2.0.0",
+  "version": "3.2.0",
   "preview": {
     "light": "preview/light.webp",
     "dark": "preview/dark.webp"

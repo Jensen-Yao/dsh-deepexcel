@@ -3,11 +3,11 @@
   "source": "https://dsh-market.com",
   "id": "deepcel",
   "files": {
-    "skin.json": "b5a8c6cc0912890b3eaf9ca856f8d0fc89173d76082a7c2a2f54ea69ab44bbea",
-    "skin.css": "9714a95d2c8548d3fdbad137598178726e9c4b39a8daf07146387048a0cee215",
-    "patches.css": "2b3b19aeb33ba0a091b7682a7416e79bc9fd541c5b17e7f0a28ee851c3563c4e",
-    "hooks.mjs": "41ae9337c7496c5968cf9a480e542995f7c97db05ea8c87b7ee98f122d9c695f",
-    "preview/light.webp": "d9bafd6cc96508c42f23e09db3acd5a1e8fc5986694381abf2076926876be526",
-    "preview/dark.webp": "39297fd5dc2d36650c7b984f480ed2e1e429d38ae8c6ec0480e02079ce36406f"
+    "skin.json": "2fbd3ce33e4ff2cf1122adfbaa921556fb1784da3f2701de34602645ccf28258",
+    "skin.css": "3efc5df74c451b6aa7eb3fda2e2150a173aa1ce494c16fedd83036f3e1e5cfb9",
+    "patches.css": "cab3801cc1d054e446a24bbcbce3ad9131785e190257b92d4eb368bf5125c29c",
+    "hooks.mjs": "5e0fc4ac10a07f9d70124755eb73cca9e1801366d517e254bbcd4c9411b62648",
+    "preview/light.webp": "e840aac1b2fa4a7507082b47fceaeec1549b61465fc011d09e6e533bef3ca1f0",
+    "preview/dark.webp": "ed88ca421b06175284b235d87bcd39616fec6f65905e1661bcdfdacfec7bc361"
   }
 }
